@@ -300,6 +300,10 @@
     $('#v-nome').textContent = s.nome;
     $('#v-final').textContent = s.final;
     $('#v-numero').textContent = `Comanda completa: ${s.numero}`;
+    $('#v-alerta').hidden = !s.mesmoFinal;
+    $('#v-alerta').textContent = s.mesmoFinal
+      ? `Atenção: ${s.mesmoFinal === 1 ? 'outra comanda em uso também termina' : `outras ${s.mesmoFinal} comandas em uso também terminam`} em ${s.final}. Confira o número completo e o nome.`
+      : '';
     $('#v-posicao').textContent = `${ordinal(s.posicao)} prêmio ${s.sexo} de ${s.total} · ${rd.titulo}`;
     $('#btn-ausente').textContent = `${s.sexo === 'feminino' ? 'Ela' : 'Ele'} não está — sortear outro`;
     $('#revelacao').hidden = false;

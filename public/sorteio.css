@@ -234,3 +234,5 @@ body.sorteio {
 @media (prefers-reduced-motion: reduce) {
   .lampada, .cartao-vencedor, .revelacao { animation: none !important; }
 }
+.v-alerta { margin: 10px auto 0; max-width: 560px; padding: 8px 12px; border-radius: 10px; background: #fff1d6; border: 1px solid #e8b04a; color: #7a4b12; font: 700 15px Inter, sans-serif; }
+.v-alerta[hidden] { display: none; }

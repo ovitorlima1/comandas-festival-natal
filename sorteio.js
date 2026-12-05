@@ -71,7 +71,7 @@ export function montarSorteio(store) {
     if (ocupado) return res.status(409).json({ erro: 'Já existe um sorteio em andamento.' });
     ocupado = true;
     try {
-      const { elegiveis, rodadas } = await estado();
+      const { comandas, elegiveis, rodadas } = await estado();
       const feitos = rodadas.find((x) => x.id === rodada).feitos[sexo];
       if (feitos >= rd[sexo]) {
         return res.status(400).json({ erro: `Os ${rd[sexo]} prêmios ${sexo === 'feminino' ? 'femininos' : 'masculinos'} da ${rd.titulo.toLowerCase()} já foram sorteados.` });
@@ -82,7 +82,10 @@ export function montarSorteio(store) {
       }
       const escolhida = lista[crypto.randomInt(lista.length)];
       const s = await store.addSorteio({ rodada, sexo, comanda_id: escolhida.id, numero: escolhida.numero, nome: escolhida.nome });
-      res.status(201).json({ ...publico(s), posicao: feitos + 1, total: rd[sexo], concorrentes: lista.length });
+      // Cartões diferentes podem ter os mesmos 6 últimos números: avisa para conferir o número completo
+      const fim = finalComanda(escolhida.numero);
+      const mesmoFinal = comandas.filter((c) => c.status === 'ativa' && c.id !== escolhida.id && finalComanda(c.numero) === fim).length;
+      res.status(201).json({ ...publico(s), posicao: feitos + 1, total: rd[sexo], concorrentes: lista.length, mesmoFinal });
     } catch (err) {
       console.error(err);
       res.status(500).json({ erro: 'Erro ao sortear. Tente de novo.' });
