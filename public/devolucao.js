@@ -98,7 +98,7 @@
       case 'ambigua': return `Mais de uma comanda termina assim (${esc(c.opcoes.join(', '))}). Digite o número completo.`;
       case 'invalido': return 'Número incompleto: digite ao menos os 6 últimos.';
       case 'repetida': return `<strong>${esc(c.nome)}</strong> · já está neste lote`;
-      case 'baixada': return `<strong>${esc(c.nome)}</strong> · ✓ devolvida`;
+      case 'baixada': return `<strong>${esc(c.nome)}</strong> · ✓ devolvida${it.desfazerAte > Date.now() ? ` <button class="desfazer" data-desfazer="${it.chave}" type="button">Desfazer</button>` : ''}`;
       default: return esc(it.msg || 'Erro.');
     }
   }
@@ -232,6 +232,200 @@
   window.addEventListener('beforeunload', (e) => {
     if (itens.some((it) => ['ok', 'lendo', 'conferindo'].includes(it.estado))) e.preventDefault();
   });
+
+  // ------------------------------------------------------------ câmera ao vivo
+  // Olha o vídeo, detecta a etiqueta amarela parada na mira, manda o quadro para a IA
+  // e, se a leitura for segura e a comanda estiver em uso, dá baixa na hora.
+  const video = $('#video');
+  const cvPeq = document.createElement('canvas');
+  const ctxPeq = cvPeq.getContext('2d', { willReadFrequently: true });
+  let fluxo = null, timerVivo = null, ocupadoVivo = false;
+  let usarTraseira = true, assinaturaAnterior = null, estavel = 0, assinaturaLida = null;
+  const lidosVivo = new Map(); // número -> horário (evita ler o mesmo cartão de novo)
+
+  let actx;
+  function bip(ok = true) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = ok ? 1320 : 330;
+      g.gain.setValueAtTime(0.12, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + (ok ? 0.15 : 0.35));
+      o.connect(g).connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + 0.4);
+    } catch {}
+  }
+
+  function statusVivo(msg, tipo = '') {
+    const el = $('#av-status');
+    el.textContent = msg;
+    el.className = `av-status ${tipo}`;
+  }
+
+  async function abrirCamera() {
+    pararCamera(false);
+    try {
+      fluxo = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: usarTraseira ? 'environment' : 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      });
+    } catch (err) {
+      statusVivo(err.name === 'NotAllowedError'
+        ? 'Permita o acesso à câmera no navegador e tente de novo.'
+        : 'Não consegui abrir a câmera neste aparelho.', 'erro');
+      return;
+    }
+    video.srcObject = fluxo;
+    await video.play().catch(() => {});
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    $('#btn-trocar').hidden = cams.length < 2;
+    statusVivo('Mostre um cartão com a etiqueta amarela dentro da mira.');
+    assinaturaAnterior = null; estavel = 0;
+    timerVivo = setInterval(olhar, 350);
+  }
+
+  function pararCamera(esconder = true) {
+    clearInterval(timerVivo);
+    timerVivo = null;
+    fluxo?.getTracks().forEach((t) => t.stop());
+    fluxo = null;
+    video.srcObject = null;
+    if (esconder) {
+      $('#ao-vivo').hidden = true;
+      $('#btn-ao-vivo').hidden = false;
+    }
+  }
+
+  // Assinatura pequena em tons de cinza (para saber se a imagem está parada / mudou de cartão)
+  function analisarQuadro() {
+    const w = 64, h = 48;
+    cvPeq.width = w; cvPeq.height = h;
+    ctxPeq.drawImage(video, 0, 0, w, h);
+    const px = ctxPeq.getImageData(0, 0, w, h).data;
+    const assinatura = new Uint8Array(w * h);
+    let amarelos = 0;
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      assinatura[j] = (r * 3 + g * 6 + b) / 10;
+      if (r > 140 && g > 120 && b < 120 && r - b > 60 && g - b > 50) amarelos++;
+    }
+    return { assinatura, amarelo: amarelos / (w * h) };
+  }
+  function diferenca(a, b) {
+    if (!a || !b) return 255;
+    let soma = 0;
+    for (let i = 0; i < a.length; i++) soma += Math.abs(a[i] - b[i]);
+    return soma / a.length;
+  }
+
+  async function olhar() {
+    if (ocupadoVivo || !fluxo || video.readyState < 2 || document.hidden) return;
+    const { assinatura, amarelo } = analisarQuadro();
+    const parado = diferenca(assinatura, assinaturaAnterior) < 6;
+    assinaturaAnterior = assinatura;
+    const temEtiqueta = amarelo > 0.004;
+    $('#ao-vivo').classList.toggle('vendo', temEtiqueta);
+    if (!temEtiqueta) { estavel = 0; assinaturaLida = null; return; }
+    // o mesmo cartão continua na frente da câmera: espera trocar
+    if (assinaturaLida && diferenca(assinatura, assinaturaLida) < 14) return;
+    estavel = parado ? estavel + 1 : 0;
+    if (estavel < 2) { statusVivo('Segure o cartão parado…'); return; }
+    estavel = 0;
+    await lerQuadro(assinatura);
+  }
+
+  async function lerQuadro(assinatura) {
+    ocupadoVivo = true;
+    $('#ao-vivo').classList.add('lendo');
+    statusVivo('Lendo o número…');
+    try {
+      // quadro em boa resolução para a IA
+      const escala = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(video.videoWidth * escala);
+      cv.height = Math.round(video.videoHeight * escala);
+      cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
+      const imagem = cv.toDataURL('image/jpeg', 0.85);
+      $('#flash').classList.add('on');
+      setTimeout(() => $('#flash').classList.remove('on'), 60);
+
+      const r = await api('/api/admin/ler-numero', { method: 'POST', body: { imagem } });
+      assinaturaLida = assinatura;
+      if (!r.numero) { statusVivo('Não consegui ler. Aproxime o cartão ou melhore a luz.', 'erro'); bip(false); return; }
+      const ultimo = lidosVivo.get(r.numero);
+      if (ultimo && Date.now() - ultimo < 60000) { statusVivo(`Cartão ${r.numero.slice(-6)} já foi lido. Mostre o próximo.`); return; }
+      lidosVivo.set(r.numero, Date.now());
+
+      const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.6));
+      const it = { chave: ++seq, miniatura: URL.createObjectURL(blob), numero: r.numero, estado: 'conferindo', origem: 'camera' };
+      itens.unshift(it);
+      await conferir(it);
+
+      if (it.estado === 'ok' && r.certeza && $('#av-auto').checked) {
+        await darBaixa(it);
+      } else if (it.estado === 'ok') {
+        statusVivo(`${it.conf.nome}: confira e dê baixa no fim.`, 'ok');
+        bip(true);
+      } else if (it.estado === 'ja_devolvida') {
+        statusVivo(`${r.numero.slice(-6)} · ${it.conf.nome}: já estava devolvida.`);
+        bip(true);
+      } else {
+        statusVivo(`${r.numero.slice(-6)}: ${it.estado === 'nao_encontrada' ? 'comanda não cadastrada' : 'confira na lista'}.`, 'erro');
+        bip(false);
+      }
+    } catch (err) {
+      statusVivo(err.status === 429 ? 'IA ocupada, segure o cartão que eu tento de novo…' : err.message, 'erro');
+      if (err.status !== 429) bip(false);
+    } finally {
+      ocupadoVivo = false;
+      $('#ao-vivo').classList.remove('lendo');
+      render();
+    }
+  }
+
+  async function darBaixa(it) {
+    try {
+      const r = await api('/api/admin/devolucao/baixar', { method: 'POST', body: { ids: [it.conf.id] } });
+      if (!r.baixadas) throw new Error('Não consegui dar baixa.');
+      it.estado = 'baixada';
+      it.desfazerAte = Date.now() + 15000;
+      setTimeout(render, 15100);
+      statusVivo(`✓ ${it.conf.nome} — comanda ${it.numero.slice(-6)} devolvida. Próximo!`, 'ok');
+      bip(true);
+    } catch (err) {
+      statusVivo(err.message, 'erro');
+      bip(false);
+    }
+    render();
+  }
+
+  $('#lote').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-desfazer]');
+    if (!b) return;
+    const it = itens.find((x) => x.chave === Number(b.dataset.desfazer));
+    if (!it) return;
+    try {
+      await api(`/api/admin/comandas/${it.conf.id}`, { method: 'PUT', body: { status: 'ativa' } });
+      it.estado = 'ok';
+      it.desfazerAte = 0;
+      lidosVivo.delete(it.numero);
+      toast(`Baixa desfeita: ${it.conf.nome} voltou para ativa.`);
+    } catch (err) {
+      toast(err.message);
+    }
+    render();
+  });
+
+  $('#btn-ao-vivo').addEventListener('click', () => {
+    if (!navigator.mediaDevices?.getUserMedia) return toast('Este navegador não permite usar a câmera ao vivo.');
+    $('#ao-vivo').hidden = false;
+    $('#btn-ao-vivo').hidden = true;
+    abrirCamera();
+    $('#ao-vivo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#btn-parar').addEventListener('click', () => pararCamera());
+  $('#btn-trocar').addEventListener('click', () => { usarTraseira = !usarTraseira; abrirCamera(); });
+  window.addEventListener('pagehide', () => pararCamera());
 
   // ------------------------------------------------------------ sessão
   function mostrarLogin(configurado) {

@@ -41,6 +41,20 @@
     <section class="painel">
       <h2 class="dev-titulo">1. Fotografe os cartões devolvidos</h2>
       <p class="dev-ajuda">Uma foto por cartão, com a etiqueta amarela visível. A IA lê o número de cada foto; confira e corrija se precisar.<br><strong>Prefira "Tirar foto":</strong> as fotos tiradas por aqui não ficam salvas no aparelho.</p>
+      <button id="btn-ao-vivo" class="btn primario dev-arquivo dev-ao-vivo" type="button">🎥 Câmera ao vivo — mostre os cartões e a baixa é automática</button>
+      <div id="ao-vivo" class="ao-vivo" hidden>
+        <div class="video-wrap">
+          <video id="video" playsinline muted autoplay></video>
+          <div class="mira" aria-hidden="true"></div>
+          <div id="flash" class="flash" aria-hidden="true"></div>
+        </div>
+        <p id="av-status" class="av-status" role="status" aria-live="polite">Abrindo a câmera…</p>
+        <div class="av-acoes">
+          <label class="av-auto"><input type="checkbox" id="av-auto" checked> Dar baixa automática</label>
+          <button id="btn-trocar" class="btn leve" type="button" hidden>Trocar câmera</button>
+          <button id="btn-parar" class="btn perigo" type="button">Parar câmera</button>
+        </div>
+      </div>
       <div class="dev-botoes">
         <label class="btn primario dev-arquivo">📷 Tirar foto
           <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>

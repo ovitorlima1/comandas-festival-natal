@@ -33,6 +33,8 @@ Máquina caça-níquel para o sorteio no telão, com a mesma senha do admin (`AD
 
 Com a senha do admin: tire uma foto por cartão (ou escolha várias da galeria), a IA lê cada número, o sistema mostra de quem é e, no fim, **Dar baixa** marca todas como devolvidas de uma vez. Também aceita digitar o número completo ou os 6 últimos.
 
+**Câmera ao vivo** (celular ou webcam do computador): mostre os cartões um a um na mira; quando a etiqueta amarela fica parada, a página tira a foto sozinha, a IA lê o número e, se a leitura for segura e a comanda estiver em uso, a baixa é dada na hora (com bip e botão *Desfazer* por 15 s). Nada fica salvo no aparelho.
+
 Depois de devolvido, o mesmo cartão pode ser cadastrado para outra pessoa. Um número só não pode estar em duas comandas em uso ao mesmo tempo; o histórico da devolvida fica guardado.
 
 ## Rodar localmente
