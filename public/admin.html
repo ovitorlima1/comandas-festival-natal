@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a1c22">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · Comandas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237a1c22'/><path d='M32 10 50 50H14Z' fill='%231f5d3a' stroke='%23e3c27a' stroke-width='3'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin">
+  <header class="topo topo-admin">
+    <div class="ramo ramo-esq" aria-hidden="true"></div>
+    <div class="ramo ramo-dir" aria-hidden="true"></div>
+    <p class="sobretitulo">Painel do admin</p>
+    <h1>Festival <span>de</span> Natal</h1>
+    <button id="btn-sair" class="sair" hidden>Sair</button>
+  </header>
+
+  <!-- Login -->
+  <section id="tela-login" class="painel login" hidden>
+    <h2>Entrar no admin</h2>
+    <p id="aviso-config" class="aviso" hidden>
+      O admin ainda não tem senha. No Replit, abra <strong>Secrets</strong>, crie <code>ADMIN_PASSWORD</code> com a senha desejada e republique o app.
+    </p>
+    <form id="form-login">
+      <label>Senha do admin
+        <input type="password" name="senha" autocomplete="current-password" required>
+      </label>
+      <p class="erro" id="erro-login"></p>
+      <button class="btn primario" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <main id="painel" class="admin-main" hidden>
+    <!-- Resumo -->
+    <section class="kpis" aria-label="Resumo">
+      <button class="kpi" data-status=""><span class="kpi-rotulo">Total</span><strong id="k-total">0</strong><small id="k-hoje">0 hoje</small></button>
+      <button class="kpi ativa" data-status="ativa"><span class="kpi-rotulo">Ativas</span><strong id="k-ativas">0</strong><small>com o cliente</small></button>
+      <button class="kpi devolvida" data-status="devolvida"><span class="kpi-rotulo">Devolvidas</span><strong id="k-devolvidas">0</strong><small>cartão de volta</small></button>
+      <button class="kpi perdida" data-status="perdida"><span class="kpi-rotulo">Perdidas</span><strong id="k-perdidas">0</strong><small id="k-valor">R$ 0,00 a cobrar</small></button>
+    </section>
+
+    <!-- Lista -->
+    <section class="painel">
+      <div class="barra">
+        <input id="busca" type="search" placeholder="Buscar por número, nome, telefone ou CPF">
+        <div class="barra-acoes">
+          <button class="btn leve" id="btn-atualizar" type="button" title="Atualizar">Atualizar</button>
+          <a class="btn primario" id="btn-exportar" href="/api/admin/exportar.csv" download>Exportar CSV</a>
+        </div>
+      </div>
+      <div class="filtros" id="filtros">
+        <button class="filtro ativo" data-status="">Todas</button>
+        <button class="filtro" data-status="ativa">Ativas</button>
+        <button class="filtro" data-status="devolvida">Devolvidas</button>
+        <button class="filtro" data-status="perdida">Perdidas</button>
+      </div>
+      <p class="contagem" id="contagem"></p>
+
+      <div class="tabela-wrap">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th class="col-foto"><span class="sr">Foto</span></th>
+              <th>Comanda</th>
+              <th>Cliente</th>
+              <th class="col-tel">Telefone</th>
+              <th class="col-doc">CPF / doc.</th>
+              <th>Situação</th>
+              <th class="col-data">Cadastro</th>
+            </tr>
+          </thead>
+          <tbody id="linhas"></tbody>
+        </table>
+      </div>
+      <p id="vazio" class="vazio" hidden>Nenhuma comanda encontrada.</p>
+    </section>
+  </main>
+
+  <!-- Detalhe / edição -->
+  <dialog id="detalhe" class="detalhe">
+    <form id="form-detalhe" method="dialog" novalidate>
+      <div class="detalhe-topo">
+        <h2>Comanda <span id="d-titulo"></span></h2>
+        <button type="button" class="fechar" id="btn-fechar" aria-label="Fechar">×</button>
+      </div>
+      <div class="detalhe-corpo">
+        <figure class="detalhe-foto">
+          <a id="d-foto-link" target="_blank" rel="noopener"><img id="d-foto" alt="Foto do cartão da comanda"></a>
+          <figcaption id="d-sem-foto">Sem foto do cartão</figcaption>
+        </figure>
+        <div class="detalhe-campos">
+          <label>Situação
+            <div class="status-opcoes" role="radiogroup">
+              <label class="status-op ativa"><input type="radio" name="status" value="ativa"> Ativa</label>
+              <label class="status-op devolvida"><input type="radio" name="status" value="devolvida"> Devolvida</label>
+              <label class="status-op perdida"><input type="radio" name="status" value="perdida"> Perdida</label>
+            </div>
+          </label>
+          <label>Número da comanda
+            <input name="numero" inputmode="numeric" required>
+          </label>
+          <label>Nome completo
+            <input name="nome" required>
+          </label>
+          <div class="duas">
+            <label>Telefone / WhatsApp
+              <input name="telefone" inputmode="tel">
+            </label>
+            <label>CPF / documento
+              <input name="documento" inputmode="numeric">
+            </label>
+          </div>
+          <label>E-mail
+            <input name="email" type="email">
+          </label>
+          <label>Observação
+            <textarea name="observacao" rows="2"></textarea>
+          </label>
+          <p class="meta" id="d-meta"></p>
+          <p class="erro" id="erro-detalhe" role="alert"></p>
+        </div>
+      </div>
+      <div class="detalhe-rodape">
+        <button type="button" class="btn perigo" id="btn-excluir">Excluir</button>
+        <a class="btn leve" id="btn-whats" target="_blank" rel="noopener" hidden>WhatsApp</a>
+        <span class="espaco"></span>
+        <button type="button" class="btn leve" id="btn-cancelar">Fechar</button>
+        <button type="submit" class="btn primario" id="btn-salvar">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/admin.js" defer></script>
+</body>
+</html>

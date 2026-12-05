@@ -1,17 +1,15 @@
+// Tela da equipe: só cadastra comandas. Consulta, edição e exportação ficam em /admin.
 (function () {
   const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
   const form = $('#form-comanda');
   const inputFoto = $('#input-foto');
   const preview = $('#preview');
   const campoNumero = $('.campo-numero');
   const dicaNumero = $('#dica-numero');
-  let fotoAtual = null;      // File da última foto
-  let fotoDataUrl = null;    // versão comprimida para salvar
-  let fotoAlterada = false;
-  let filtroStatus = '';
-  let todas = [];
+  const DICA_PADRAO = 'Preenchido pela foto. Confira com o cartão antes de salvar.';
+  let fotoAtual = null;   // File da última foto
+  let fotoDataUrl = null; // versão comprimida para salvar
   let iaDisponivel = false; // leitura por Claude no servidor (se ANTHROPIC_API_KEY existir)
 
   // ------------------------------------------------------------ utilidades
@@ -33,7 +31,7 @@
     t.textContent = msg;
     t.classList.add('visivel');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('visivel'), 2600);
+    toastTimer = setTimeout(() => t.classList.remove('visivel'), 3000);
   }
 
   const soDigitos = (v) => (v || '').replace(/\D/g, '');
@@ -49,9 +47,8 @@
     if (d.length > 11) return v; // outro documento: não mascara
     return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
   }
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // ------------------------------------------------------------ sessão
+  // ------------------------------------------------------------ sessão (senha opcional da equipe)
   function mostrarLogin() {
     $('#app').hidden = true;
     $('#tela-login').hidden = false;
@@ -61,8 +58,7 @@
     $('#tela-login').hidden = true;
     $('#app').hidden = false;
     $('#btn-sair').hidden = !protegido;
-    carregarLista();
-    setTimeout(() => window.OCRComanda?.aquecer(), 800);
+    if (!iaDisponivel) setTimeout(() => window.OCRComanda?.aquecer(), 800);
   }
 
   $('#form-login').addEventListener('submit', async (e) => {
@@ -81,21 +77,7 @@
     mostrarLogin();
   });
 
-  // ------------------------------------------------------------ abas
-  function irPara(aba) {
-    $$('.aba').forEach((b) => {
-      const ativa = b.dataset.aba === aba;
-      b.classList.toggle('ativa', ativa);
-      b.setAttribute('aria-selected', ativa);
-    });
-    $('#aba-cadastro').hidden = aba !== 'cadastro';
-    $('#aba-lista').hidden = aba !== 'lista';
-    if (aba === 'lista') carregarLista();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-  $$('.aba').forEach((b) => b.addEventListener('click', () => irPara(b.dataset.aba)));
-
-  // ------------------------------------------------------------ foto + OCR
+  // ------------------------------------------------------------ foto + leitura do número
   function estadoNumero(estado, dica) {
     campoNumero.classList.remove('lido', 'duvida');
     if (estado) campoNumero.classList.add(estado);
@@ -104,7 +86,6 @@
 
   async function processarFoto(file) {
     fotoAtual = file;
-    fotoAlterada = true;
     preview.src = URL.createObjectURL(file);
     preview.hidden = false;
     $('#captura-vazia').hidden = true;
@@ -155,9 +136,8 @@
 
   async function avisarDuplicada(numero) {
     try {
-      const lista = await api(`/api/comandas?q=${encodeURIComponent(numero)}`);
-      const igual = lista.find((c) => c.numero === numero && c.id !== form.id.value);
-      if (igual) estadoNumero('duvida', `Atenção: a comanda ${numero} já está cadastrada para ${igual.nome}.`);
+      const { existe } = await api(`/api/comandas/existe/${encodeURIComponent(numero)}`);
+      if (existe) estadoNumero('duvida', `Atenção: a comanda ${numero} já está cadastrada. Use outro cartão ou fale com o admin.`);
     } catch { /* silencioso */ }
   }
 
@@ -178,23 +158,17 @@
   });
   form.numero.addEventListener('change', (e) => e.target.value && avisarDuplicada(e.target.value));
 
-  // ------------------------------------------------------------ salvar / editar
+  // ------------------------------------------------------------ salvar
   function limparForm() {
     form.reset();
-    form.id.value = '';
     fotoAtual = null;
     fotoDataUrl = null;
-    fotoAlterada = false;
     preview.hidden = true;
     preview.removeAttribute('src');
     $('#captura-vazia').hidden = false;
     $('#foto-acoes').hidden = true;
-    $('#campo-status').hidden = true;
-    $('#btn-cancelar').hidden = true;
-    $('#btn-excluir').hidden = true;
-    $('#btn-salvar').textContent = 'Salvar comanda';
     $('#erro-form').textContent = '';
-    estadoNumero(null, 'Preenchido pela foto. Confira com o cartão antes de salvar.');
+    estadoNumero(null, DICA_PADRAO);
   }
 
   form.addEventListener('submit', async (e) => {
@@ -207,121 +181,24 @@
       documento: form.documento.value,
       email: form.email.value,
       observacao: form.observacao.value,
+      foto: fotoDataUrl,
     };
     if (!dados.numero) return ($('#erro-form').textContent = 'Informe o número da comanda.'), form.numero.focus();
     if (!dados.nome.trim()) return ($('#erro-form').textContent = 'Informe o nome do cliente.'), form.nome.focus();
-    if (fotoAlterada) dados.foto = fotoDataUrl;
 
-    const id = form.id.value;
     const btn = $('#btn-salvar');
     btn.disabled = true;
     try {
-      if (id) {
-        dados.status = form.status.value;
-        await api(`/api/comandas/${id}`, { method: 'PUT', body: dados });
-        toast(`Comanda ${dados.numero} atualizada.`);
-        limparForm();
-        irPara('lista');
-      } else {
-        await api('/api/comandas', { method: 'POST', body: dados });
-        toast(`Comanda ${dados.numero} cadastrada para ${dados.nome.split(' ')[0]}.`);
-        limparForm();
-        carregarLista();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      await api('/api/comandas', { method: 'POST', body: dados });
+      toast(`Comanda ${dados.numero} cadastrada para ${dados.nome.trim().split(' ')[0]}.`);
+      limparForm();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       $('#erro-form').textContent = err.message;
     } finally {
       btn.disabled = false;
     }
   });
-
-  async function editar(id) {
-    try {
-      const c = await api(`/api/comandas/${id}`);
-      limparForm();
-      irPara('cadastro');
-      form.id.value = c.id;
-      form.numero.value = c.numero;
-      form.nome.value = c.nome || '';
-      form.telefone.value = c.telefone || '';
-      form.documento.value = c.documento || '';
-      form.email.value = c.email || '';
-      form.observacao.value = c.observacao || '';
-      form.status.value = c.status || 'ativa';
-      if (c.foto) {
-        preview.src = c.foto;
-        preview.hidden = false;
-        $('#captura-vazia').hidden = true;
-      }
-      $('#campo-status').hidden = false;
-      $('#btn-cancelar').hidden = false;
-      $('#btn-excluir').hidden = false;
-      $('#btn-salvar').textContent = 'Salvar alterações';
-      estadoNumero(null, `Cadastrada em ${new Date(c.criado_em).toLocaleString('pt-BR')}.`);
-    } catch (err) {
-      toast(err.message);
-    }
-  }
-
-  $('#btn-cancelar').addEventListener('click', () => { limparForm(); irPara('lista'); });
-  $('#btn-excluir').addEventListener('click', async () => {
-    const id = form.id.value;
-    if (!id || !confirm(`Excluir a comanda ${form.numero.value}? Essa ação não pode ser desfeita.`)) return;
-    try {
-      await api(`/api/comandas/${id}`, { method: 'DELETE' });
-      toast('Comanda excluída.');
-      limparForm();
-      irPara('lista');
-    } catch (err) {
-      toast(err.message);
-    }
-  });
-
-  // ------------------------------------------------------------ lista
-  async function carregarLista() {
-    try {
-      todas = await api('/api/comandas');
-      $('#contador').textContent = todas.length;
-      renderLista();
-    } catch { /* login tratado em api() */ }
-  }
-
-  function renderLista() {
-    const q = $('#busca').value.trim().toLowerCase();
-    const qd = soDigitos(q);
-    const itens = todas.filter((c) => {
-      if (filtroStatus && c.status !== filtroStatus) return false;
-      if (!q) return true;
-      return (c.nome || '').toLowerCase().includes(q) ||
-        (qd && (c.numero.includes(qd) || soDigitos(c.telefone).includes(qd) || soDigitos(c.documento).includes(qd)));
-    });
-    $('#lista').innerHTML = itens.map((c) => `
-      <li class="item" data-id="${esc(c.id)}" tabindex="0">
-        <span class="num">${esc(c.numero)}</span>
-        <span class="quem">
-          <strong>${esc(c.nome)}</strong>
-          <small>${esc([c.telefone, c.documento].filter(Boolean).join(' · ') || 'sem contato')}</small>
-        </span>
-        <span class="selo ${esc(c.status)}">${esc(c.status)}</span>
-      </li>`).join('');
-    $('#vazio').hidden = itens.length > 0;
-  }
-
-  $('#lista').addEventListener('click', (e) => {
-    const li = e.target.closest('.item');
-    if (li) editar(li.dataset.id);
-  });
-  $('#lista').addEventListener('keydown', (e) => {
-    const li = e.target.closest('.item');
-    if (li && e.key === 'Enter') editar(li.dataset.id);
-  });
-  $('#busca').addEventListener('input', renderLista);
-  $$('.filtro').forEach((b) => b.addEventListener('click', () => {
-    $$('.filtro').forEach((x) => x.classList.toggle('ativo', x === b));
-    filtroStatus = b.dataset.status;
-    renderLista();
-  }));
 
   // ------------------------------------------------------------ início
   api('/api/sessao')

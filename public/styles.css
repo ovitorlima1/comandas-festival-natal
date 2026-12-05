@@ -287,3 +287,9 @@ small { font-weight: 400; color: var(--tinta-2); font-size: 12px; }
   transition: opacity .2s, transform .2s; pointer-events: none;
 }
 .toast.visivel { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------------- tela da equipe sem abas */
+main > .painel:first-child { margin-top: -14px; position: relative; }
+.rodape { text-align: center; padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
+.rodape a { color: var(--tinta-2); font-size: 13px; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.rodape a:hover { color: var(--verde); }

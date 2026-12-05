@@ -173,6 +173,7 @@ export async function createStore() {
     list: (q) => store.list(q),
     get: (id) => store.get(id),
     remove: (id) => store.remove(id),
+    existe: async (numero) => !!numero && !!(await store.byNumero(numero)),
     async create(input) {
       const data = clean(input);
       validate(data);

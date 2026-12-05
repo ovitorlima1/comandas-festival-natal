@@ -33,16 +33,11 @@
   </section>
 
   <main id="app" hidden>
-    <nav class="abas" role="tablist">
-      <button role="tab" class="aba ativa" data-aba="cadastro" aria-selected="true">Nova comanda</button>
-      <button role="tab" class="aba" data-aba="lista" aria-selected="false">Comandas <span id="contador" class="contador">0</span></button>
-    </nav>
 
     <!-- ================= CADASTRO ================= -->
     <section id="aba-cadastro" class="painel">
       <form id="form-comanda" autocomplete="off" novalidate>
-        <input type="hidden" name="id">
-
+        
         <div class="foto-bloco">
           <label class="captura" id="captura">
             <input id="input-foto" type="file" accept="image/*" capture="environment" hidden>
@@ -87,40 +82,17 @@
           <label>Observação
             <textarea name="observacao" rows="2" placeholder="opcional"></textarea>
           </label>
-          <label id="campo-status" hidden>Situação da comanda
-            <select name="status">
-              <option value="ativa">Ativa (com o cliente)</option>
-              <option value="devolvida">Devolvida</option>
-              <option value="perdida">Perdida (cobrar R$ 200,00)</option>
-            </select>
-          </label>
         </fieldset>
 
         <p class="erro" id="erro-form" role="alert"></p>
         <div class="acoes">
-          <button type="button" class="btn leve" id="btn-cancelar" hidden>Cancelar edição</button>
-          <button type="button" class="btn perigo" id="btn-excluir" hidden>Excluir</button>
           <button type="submit" class="btn primario" id="btn-salvar">Salvar comanda</button>
         </div>
       </form>
     </section>
-
-    <!-- ================= LISTA ================= -->
-    <section id="aba-lista" class="painel" hidden>
-      <div class="lista-topo">
-        <input id="busca" type="search" placeholder="Buscar por número, nome, telefone ou CPF">
-        <a class="btn leve" href="/api/exportar.csv" download>Exportar CSV</a>
-      </div>
-      <div class="filtros" id="filtros">
-        <button class="filtro ativo" data-status="">Todas</button>
-        <button class="filtro" data-status="ativa">Ativas</button>
-        <button class="filtro" data-status="devolvida">Devolvidas</button>
-        <button class="filtro" data-status="perdida">Perdidas</button>
-      </div>
-      <ul id="lista" class="lista"></ul>
-      <p id="vazio" class="vazio" hidden>Nenhuma comanda encontrada.</p>
-    </section>
   </main>
+
+  <footer class="rodape"><a href="/admin">Área do admin</a></footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

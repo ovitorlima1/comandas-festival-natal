@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { createStore, ValidationError } from './db.js';
 import { visaoAtiva, lerNumeroComIA } from './visao.js';
+import { montarAdmin } from './admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -54,9 +55,15 @@ app.post('/api/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
+// ------------------------------------------------------------ admin (senha própria: ADMIN_PASSWORD)
+const admin = montarAdmin(store);
+app.use('/api/admin', admin.router);
+app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
 app.use('/api', (req, res, next) => (authed(req) ? next() : res.status(401).json({ erro: 'Faça login.' })));
 
-// ------------------------------------------------------------ comandas
+// ------------------------------------------------------------ cadastro (tela da equipe)
+// A equipe só cadastra. Ver, editar, excluir e exportar ficam no /admin.
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((err) => {
     if (err instanceof ValidationError) return res.status(400).json({ erro: err.message });
@@ -65,26 +72,14 @@ const wrap = (fn) => (req, res) =>
     res.status(500).json({ erro: 'Erro interno. Tente novamente.' });
   });
 
-app.get('/api/comandas', wrap(async (req, res) => {
-  res.json(await store.list(String(req.query.q || '').trim()));
-}));
-
-app.get('/api/comandas/:id', wrap(async (req, res) => {
-  const row = await store.get(req.params.id);
-  row ? res.json(row) : res.status(404).json({ erro: 'Comanda não encontrada.' });
+// Só diz se o número já foi usado, sem expor dados do cliente
+app.get('/api/comandas/existe/:numero', wrap(async (req, res) => {
+  res.json({ existe: await store.existe(String(req.params.numero).replace(/\D/g, '')) });
 }));
 
 app.post('/api/comandas', wrap(async (req, res) => {
-  res.status(201).json(await store.create(req.body || {}));
-}));
-
-app.put('/api/comandas/:id', wrap(async (req, res) => {
-  const row = await store.update(req.params.id, req.body || {});
-  row ? res.json(row) : res.status(404).json({ erro: 'Comanda não encontrada.' });
-}));
-
-app.delete('/api/comandas/:id', wrap(async (req, res) => {
-  (await store.remove(req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ erro: 'Comanda não encontrada.' });
+  const { id, numero, nome, criado_em } = await store.create(req.body || {});
+  res.status(201).json({ id, numero, nome, criado_em });
 }));
 
 app.post('/api/ler-numero', async (req, res) => {
@@ -102,19 +97,10 @@ app.post('/api/ler-numero', async (req, res) => {
   }
 });
 
-app.get('/api/exportar.csv', wrap(async (_req, res) => {
-  const rows = await store.list('');
-  const cols = ['numero', 'nome', 'telefone', 'documento', 'email', 'status', 'observacao', 'criado_em'];
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const csv = [cols.join(';'), ...rows.map((r) => cols.map((c) => esc(r[c] instanceof Date ? r[c].toISOString() : r[c])).join(';'))].join('\n');
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="comandas.csv"');
-  res.send('﻿' + csv);
-}));
-
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Comandas rodando na porta ${PORT} — armazenamento: ${store.kind}` +
-    `${APP_PASSWORD ? ' — protegido por senha' : ''} — leitura: ${visaoAtiva ? 'IA (Claude) + OCR local' : 'OCR local'}`);
+    `${APP_PASSWORD ? ' — protegido por senha' : ''} — leitura: ${visaoAtiva ? 'IA (Claude) + OCR local' : 'OCR local'}` +
+    ` — admin: ${admin.configurado ? 'ativo' : 'defina ADMIN_PASSWORD'}`);
 });

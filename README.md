@@ -9,9 +9,14 @@ Sistema web responsivo (celular, tablet e computador) para cadastrar as comandas
   - **Sem IA:** OCR local no próprio aparelho (Tesseract.js). Ele localiza a etiqueta amarela, recorta e lê só os dígitos. Funciona sem custo, mas erra mais com foto distante, tremida ou escura.
 - **Cadastro do cliente:** nome, telefone/WhatsApp, CPF/documento, e-mail e observação. A foto do cartão fica guardada junto.
 - **Não deixa repetir comanda:** avisa na hora que o número já tem dono e bloqueia ao salvar.
-- **Lista com busca** por número, nome, telefone ou CPF, e filtro por situação: ativa, devolvida ou perdida (o cartão diz que a perda custa R$ 200,00).
-- **Exportar CSV** para Excel ou Google Sheets.
-- **Senha da equipe** opcional (`APP_PASSWORD`).
+- **Tela da equipe (`/`):** só cadastra. Não mostra a lista de clientes, mas avisa se o número da comanda já foi usado.
+- **Área do admin (`/admin`)**, protegida por `ADMIN_PASSWORD`:
+  - resumo com total, cadastros de hoje, ativas, devolvidas e perdidas (com o valor a cobrar, R$ 200,00 por cartão perdido);
+  - lista com miniatura da foto, busca por número, nome, telefone ou CPF e filtro por situação;
+  - detalhe de cada comanda com a foto ampliada, edição dos dados, troca de situação, atalho para o WhatsApp do cliente e exclusão;
+  - exportação em CSV (todas ou só a situação filtrada) para Excel ou Google Sheets;
+  - atualização automática a cada 30 segundos.
+- **Senha da equipe** opcional (`APP_PASSWORD`) para a tela de cadastro.
 
 ## Rodar localmente
 
@@ -27,7 +32,8 @@ Abra http://localhost:3000. Sem `DATABASE_URL`, os dados ficam em `data/comandas
 1. No Replit: **Create Repl → Import from GitHub** e cole a URL deste repositório.
 2. Em **Database** (ou Tools → PostgreSQL), crie um banco. O Replit preenche o `DATABASE_URL` sozinho e a tabela é criada na primeira execução.
 3. Em **Secrets**, adicione:
-   - `APP_PASSWORD`: a senha que a equipe vai usar.
+   - `ADMIN_PASSWORD`: a senha da área do admin (obrigatória para usar o `/admin`).
+   - `APP_PASSWORD` (opcional): senha para a tela de cadastro da equipe.
    - `ANTHROPIC_API_KEY` (opcional): ativa a leitura por IA.
 4. Clique em **Run** para testar e depois em **Deploy** (Autoscale) para ter um endereço fixo.
 
@@ -38,7 +44,9 @@ Abra http://localhost:3000. Sem `DATABASE_URL`, os dados ficam em `data/comandas
 | Variável | Para quê |
 |---|---|
 | `DATABASE_URL` | PostgreSQL. Sem ela, usa um arquivo JSON local. |
-| `APP_PASSWORD` | Senha única de acesso. Sem ela, o sistema fica aberto. |
+| `ADMIN_PASSWORD` | Senha da área do admin. Sem ela, o `/admin` fica bloqueado. |
+| `APP_PASSWORD` | Senha da tela de cadastro. Sem ela, a tela de cadastro fica aberta. |
+| `VALOR_PERDA` | Valor cobrado por comanda perdida no resumo do admin (padrão 200). |
 | `ANTHROPIC_API_KEY` | Liga a leitura do número por IA (Claude). |
 | `CLAUDE_MODEL` | Modelo usado na leitura (padrão `claude-opus-5-5`). |
 | `DIGITOS_COMANDA` | Quantidade de dígitos esperada no número (padrão 10). |
@@ -47,13 +55,17 @@ Abra http://localhost:3000. Sem `DATABASE_URL`, os dados ficam em `data/comandas
 ## Estrutura
 
 ```
-server.js      API Express (comandas, login, exportação, leitura por IA)
+server.js      API Express (cadastro, login da equipe, leitura por IA)
+admin.js       API do admin (resumo, lista, edição, fotos, exportação)
 db.js          Armazenamento: PostgreSQL ou arquivo JSON
 visao.js       Leitura do número com Claude (opcional)
 public/
   index.html   Interface
   styles.css   Visual do Festival de Natal
-  app.js       Telas, formulário e lista
+  app.js       Tela de cadastro da equipe
+  admin.html   Área do admin
+  admin.js     Painel do admin
+  admin.css    Visual do painel
   ocr.js       OCR local: localiza a etiqueta amarela e lê os dígitos
 ```
 
