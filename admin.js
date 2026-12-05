@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { ValidationError } from './db.js';
 import { montarSorteio } from './sorteio.js';
 import { contarPessoas } from './pessoas.js';
+import { calcularEstatisticas } from './estatisticas.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { visaoAtiva, lerNumeroComIA } from './visao.js';
 
@@ -46,7 +47,25 @@ export function montarAdmin(store) {
     res.json({ ok: true });
   });
 
+  // Painel do evento (somente leitura, só números agregados — sem nomes/CPF).
+  // Acesso: login do admin OU o link com ?chave= (derivada da senha do admin; trocar a senha invalida o link).
+  const chavePainel = () => (SENHA ? crypto.createHmac('sha256', SEGREDO).update('painel:' + SENHA).digest('hex').slice(0, 24) : '');
+  r.get('/painel/estatisticas', async (req, res) => {
+    const chave = String(req.query.chave || '');
+    if (!logado(req) && !(chavePainel() && iguais(chave, chavePainel()))) return res.status(401).json({ erro: 'Link do painel inválido.' });
+    try {
+      const [rows, sorteios] = await Promise.all([store.list(''), store.listSorteios()]);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(calcularEstatisticas(rows, sorteios, String(req.query.dia || '')));
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ erro: 'Erro ao calcular as estatísticas.' });
+    }
+  });
+
   r.use((req, res, next) => (logado(req) ? next() : res.status(401).json({ erro: 'Faça login no admin.' })));
+
+  r.get('/painel/link', (req, res) => res.json({ chave: chavePainel(), url: `${req.protocol}://${req.get('host')}/painel?chave=${chavePainel()}` }));
 
   r.use('/sorteio', montarSorteio(store));
 

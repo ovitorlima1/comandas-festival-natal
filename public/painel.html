@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a1c22">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Painel do evento · Festival de Natal</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237a1c22'/><path d='M32 10 50 50H14Z' fill='%231f5d3a' stroke='%23e3c27a' stroke-width='3'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/painel.css">
+</head>
+<body class="admin painel-evento">
+  <header class="topo topo-admin">
+    <div class="ramo ramo-esq" aria-hidden="true"></div>
+    <div class="ramo ramo-dir" aria-hidden="true"></div>
+    <p class="sobretitulo">Painel do evento</p>
+    <h1>Festival <span>de</span> Natal</h1>
+  </header>
+
+  <section id="sem-acesso" class="painel login" hidden>
+    <h2>Link inválido ou expirado</h2>
+    <p>Peça um novo link do painel a quem organiza o evento.</p>
+  </section>
+
+  <main id="conteudo" class="admin-main pe-main" hidden>
+    <div class="pe-barra">
+      <div class="pe-dias" id="dias" role="tablist" aria-label="Dia do evento"></div>
+      <p class="pe-atualizado" id="atualizado"></p>
+    </div>
+
+    <!-- Números principais -->
+    <section class="pe-kpis" aria-label="Resumo">
+      <div class="pe-kpi destaque"><span>Pessoas</span><strong id="k-pessoas">–</strong><small id="k-pessoas-det"></small></div>
+      <div class="pe-kpi"><span>No evento agora</span><strong id="k-agora">–</strong><small id="k-agora-det"></small></div>
+      <div class="pe-kpi"><span>Pico de lotação</span><strong id="k-pico">–</strong><small id="k-pico-det"></small></div>
+      <div class="pe-kpi"><span>Permanência média</span><strong id="k-perm">–</strong><small id="k-perm-det"></small></div>
+      <div class="pe-kpi"><span>Saíram e voltaram</span><strong id="k-voltaram">–</strong><small id="k-voltaram-det"></small></div>
+      <div class="pe-kpi"><span>Comandas</span><strong id="k-comandas">–</strong><small id="k-comandas-det"></small></div>
+    </section>
+
+    <div class="pe-grade">
+      <section class="painel pe-cartao largo">
+        <h2>Lotação ao longo do dia</h2>
+        <p class="pe-sub">Pessoas dentro do evento a cada 15 minutos.</p>
+        <div class="pe-grafico" id="g-lotacao"></div>
+        <details><summary>Ver tabela</summary><div id="t-lotacao"></div></details>
+      </section>
+
+      <section class="painel pe-cartao largo">
+        <h2>Entradas por hora</h2>
+        <p class="pe-sub">Novas comandas cadastradas em cada hora, por sexo.</p>
+        <div class="pe-legenda" id="l-entradas"></div>
+        <div class="pe-grafico" id="g-entradas"></div>
+        <details><summary>Ver tabela</summary><div id="t-entradas"></div></details>
+      </section>
+
+      <section class="painel pe-cartao">
+        <h2>Saídas por hora</h2>
+        <p class="pe-sub">Comandas devolvidas em cada hora.</p>
+        <div class="pe-grafico" id="g-saidas"></div>
+      </section>
+
+      <section class="painel pe-cartao">
+        <h2>Público por sexo</h2>
+        <p class="pe-sub">Pessoas únicas (quem voltou conta uma vez).</p>
+        <div id="g-sexo"></div>
+      </section>
+
+      <section class="painel pe-cartao largo">
+        <h2>Tempo de permanência</h2>
+        <p class="pe-sub" id="perm-sub">Quanto tempo cada visita durou, do cadastro até a devolução.</p>
+        <div class="pe-perm-kpis" id="perm-kpis"></div>
+        <div class="pe-legenda" id="l-perm"></div>
+        <div class="pe-grafico" id="g-perm"></div>
+        <details><summary>Ver tabela</summary><div id="t-perm"></div></details>
+      </section>
+
+      <section class="painel pe-cartao">
+        <h2>Comandas</h2>
+        <p class="pe-sub">Situação dos cartões do dia.</p>
+        <div id="g-status"></div>
+      </section>
+
+      <section class="painel pe-cartao">
+        <h2>Qualidade do cadastro</h2>
+        <p class="pe-sub">Quanto mais CPF, mais exata a contagem de pessoas.</p>
+        <div id="g-qualidade"></div>
+      </section>
+
+      <section class="painel pe-cartao">
+        <h2>Sorteio</h2>
+        <p class="pe-sub">Prêmios já entregues (total do evento: 7 femininos e 7 masculinos).</p>
+        <div id="g-sorteio"></div>
+      </section>
+    </div>
+
+    <p class="pe-nota">Entrada = hora do cadastro da comanda. Saída = hora da baixa (devolução). Comandas perdidas não entram no cálculo de permanência. Horários de <span id="fuso"></span>.</p>
+  </main>
+
+  <div id="dica" class="pe-dica" role="tooltip" hidden></div>
+  <script src="/painel.js" defer></script>
+</body>
+</html>

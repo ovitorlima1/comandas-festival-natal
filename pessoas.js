@@ -23,7 +23,8 @@ function chaves(c) {
   return { doc: doc.length >= 8 ? doc : '', nome: normalizarNome(c.nome) };
 }
 
-export function contarPessoas(rows) {
+// Agrupa os cadastros por pessoa: devolve uma lista de listas (cada uma = cadastros da mesma pessoa)
+export function agruparPessoas(rows) {
   const n = rows.length;
   const pai = rows.map((_, i) => i);
   const achar = (i) => (pai[i] === i ? i : (pai[i] = achar(pai[i])));
@@ -63,8 +64,13 @@ export function contarPessoas(rows) {
     grupos.get(g).push(c);
   });
 
+  return [...grupos.values()];
+}
+
+export function contarPessoas(rows) {
+  const grupos = agruparPessoas(rows);
   const resumo = { total: 0, masculino: 0, feminino: 0, semSexo: 0, noEvento: 0, voltaram: 0, soPeloNome: 0 };
-  for (const lista of grupos.values()) {
+  for (const lista of grupos) {
     resumo.total++;
     // sexo do cadastro mais recente que tenha sexo
     const recente = [...lista].sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));

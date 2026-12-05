@@ -143,6 +143,15 @@
   $$('.filtro').forEach((b) => b.addEventListener('click', () => aplicarFiltro(b.dataset.status)));
   $$('.kpi').forEach((b) => b.addEventListener('click', () => aplicarFiltro(b.dataset.status)));
   $('#btn-atualizar').addEventListener('click', () => carregar());
+  $('#btn-link-painel').addEventListener('click', async () => {
+    try {
+      const { url } = await api('/api/admin/painel/link');
+      try { await navigator.clipboard.writeText(url); toast('Link do painel copiado. Ele mostra só números, sem nomes nem CPF.'); }
+      catch { prompt('Copie o link do painel (somente leitura):', url); }
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   $('#linhas').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-id]');
