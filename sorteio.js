@@ -10,10 +10,10 @@ import express from 'express';
 import crypto from 'node:crypto';
 
 export const RODADAS = [
-  // 14 prêmios no total: 7 femininos e 7 masculinos
-  // A rodada das 11h já foi feita com 5F + 2M; a das 15h completa os 7 de cada
+  // 17 prêmios no total: 10 femininos e 7 masculinos
+  // A rodada das 11h já foi feita com 5F + 2M; a das 15h tem 5F + 5M
   { id: 1, titulo: 'Rodada das 11h', horario: '11h', feminino: 5, masculino: 2 },
-  { id: 2, titulo: 'Rodada das 15h', horario: '15h', feminino: 2, masculino: 5 },
+  { id: 2, titulo: 'Rodada das 15h', horario: '15h', feminino: 5, masculino: 5 },
 ];
 const SEXOS = ['feminino', 'masculino'];
 const DIGITOS_SORTEIO = 6; // as maquininhas registram os 6 últimos dígitos da comanda
