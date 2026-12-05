@@ -22,7 +22,7 @@ Sistema web responsivo (celular, tablet e computador) para cadastrar as comandas
 
 Máquina caça-níquel para o sorteio no telão, com a mesma senha do admin (`ADMIN_PASSWORD`).
 
-- 14 prêmios (7 femininos + 7 masculinos) em duas rodadas: **11h** (4 femininos + 3 masculinos) e **15h** (3 femininos + 4 masculinos). Ajuste em `RODADAS` no `sorteio.js`.
+- 14 prêmios (7 femininos + 7 masculinos) em duas rodadas: **11h** (5 femininos + 2 masculinos) e **15h** (2 femininos + 5 masculinos). Ajuste em `RODADAS` no `sorteio.js`.
 - Os rolos mostram os **6 últimos números** da comanda (o que as maquininhas registram) e, ao parar, aparece o nome do ganhador ou ganhadora.
 - Concorrem só comandas **ativas** com sexo informado. Quem já saiu não concorre de novo.
 - O sorteio é feito no servidor (`crypto.randomInt`) e fica gravado na tabela `sorteios`.
