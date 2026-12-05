@@ -88,6 +88,7 @@ app.post('/api/ler-numero', async (req, res) => {
   try {
     res.json(await lerNumeroComIA(req.body?.imagem));
   } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) console.warn('Claude API limite de uso (429)', err.message);
     if (err instanceof Anthropic.RateLimitError) return res.status(429).json({ erro: 'IA ocupada, tente de novo.' });
     if (err instanceof Anthropic.APIError) {
       console.error('Claude API', err.status, err.message);
