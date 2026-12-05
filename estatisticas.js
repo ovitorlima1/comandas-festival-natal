@@ -4,6 +4,7 @@
 // A hora da baixa vem de atualizado_em: se a comanda devolvida for editada depois, a saída muda.
 // Perdidas não têm hora de saída confiável e ficam fora da permanência.
 import { agruparPessoas, contarPessoas } from './pessoas.js';
+import { RODADAS } from './sorteio.js';
 
 const FUSO = process.env.FUSO_HORARIO || 'America/Recife';
 const VALOR_PERDA = Number(process.env.VALOR_PERDA || 200);
@@ -19,6 +20,7 @@ const FAIXAS = [
 ];
 
 const fmtData = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' });
+const fmtHM = new Intl.DateTimeFormat('en-GB', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const fmtHora = new Intl.DateTimeFormat('en-GB', { timeZone: FUSO, hour: '2-digit', hourCycle: 'h23' });
 const diaLocal = (d) => fmtData.format(new Date(d));          // 2026-12-05
 const horaLocal = (d) => Number(fmtHora.format(new Date(d)));  // 0–23
@@ -84,7 +86,14 @@ export function calcularEstatisticas(todas, sorteios, diaPedido, agora = Date.no
           else if (v.sexo === 'masculino') masc++;
         }
       }
-      lotacao.push({ t: new Date(t).toISOString(), presentes, feminino: fem, masculino: masc });
+      // movimento no intervalo [t, t + passo): alimenta o mapa de calor
+      let entradas = 0, saidas = 0;
+      for (const v of visitas) {
+        if (v.entrada >= t && v.entrada < t + passo) entradas++;
+        if (v.saida && v.saida >= t && v.saida < t + passo) saidas++;
+      }
+      const [hh, mm] = fmtHM.format(new Date(t)).split(':').map(Number);
+      lotacao.push({ t: new Date(t).toISOString(), hora: hh, min: mm, presentes, feminino: fem, masculino: masc, entradas, saidas });
       if (presentes > pico.presentes) pico = { presentes, em: new Date(t).toISOString() };
     }
   }
@@ -130,11 +139,25 @@ export function calcularEstatisticas(todas, sorteios, diaPedido, agora = Date.no
   const devolvidas = conta((c) => c.status === 'devolvida');
   const perdidas = conta((c) => c.status === 'perdida');
 
-  const sorteio = { feminino: 0, masculino: 0, ausentes: 0 };
+  const sorteio = {
+    feminino: 0, masculino: 0, ausentes: 0,
+    totalFeminino: RODADAS.reduce((a, r) => a + r.feminino, 0),
+    totalMasculino: RODADAS.reduce((a, r) => a + r.masculino, 0),
+    rodadas: RODADAS.map((r) => ({ id: r.id, titulo: r.titulo, horario: r.horario, totalFeminino: r.feminino, totalMasculino: r.masculino, feminino: 0, masculino: 0 })),
+  };
   for (const s of sorteios) {
-    if (s.situacao === 'valido') sorteio[s.sexo] = (sorteio[s.sexo] || 0) + 1;
-    else sorteio.ausentes++;
+    if (s.situacao !== 'valido') { sorteio.ausentes++; continue; }
+    sorteio[s.sexo] = (sorteio[s.sexo] || 0) + 1;
+    const rd = sorteio.rodadas.find((r) => r.id === Number(s.rodada));
+    if (rd && rd[s.sexo] != null) rd[s.sexo]++;
   }
+
+  // entradas por hora em cada dia do evento (mapa de calor dia × hora)
+  const porDia = dias.map((d) => {
+    const h = Array(24).fill(0);
+    for (const c of todas) if (diaLocal(c.criado_em) === d) h[horaLocal(c.criado_em)]++;
+    return { dia: d, entradas: h };
+  });
 
   return {
     dia, dias, hoje, fuso: FUSO, geradoEm: new Date(agora).toISOString(),
@@ -164,5 +187,6 @@ export function calcularEstatisticas(todas, sorteios, diaPedido, agora = Date.no
       semSexo: conta((c) => !c.sexo),
     },
     sorteio,
+    porDia,
   };
 }
