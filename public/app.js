@@ -137,7 +137,7 @@
   async function avisarDuplicada(numero) {
     try {
       const { existe } = await api(`/api/comandas/existe/${encodeURIComponent(numero)}`);
-      if (existe) estadoNumero('duvida', `Atenção: a comanda ${numero} já está cadastrada. Use outro cartão ou fale com o admin.`);
+      if (existe) estadoNumero('duvida', `Atenção: a comanda ${numero} está em uso por outra pessoa. Se o cartão foi devolvido, dê baixa no admin antes.`);
     } catch { /* silencioso */ }
   }
 

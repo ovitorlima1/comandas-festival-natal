@@ -47,7 +47,7 @@ class PgStore {
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS comandas (
         id TEXT PRIMARY KEY,
-        numero TEXT NOT NULL UNIQUE,
+        numero TEXT NOT NULL,
         nome TEXT NOT NULL,
         telefone TEXT,
         documento TEXT,
@@ -60,6 +60,9 @@ class PgStore {
       )`);
     // Coluna adicionada depois do lançamento: cadastros antigos ficam sem sexo (NULL)
     await this.pool.query('ALTER TABLE comandas ADD COLUMN IF NOT EXISTS sexo TEXT');
+    // O mesmo cartão pode ser reusado depois de devolvido: o número só é único entre as comandas em uso
+    await this.pool.query('ALTER TABLE comandas DROP CONSTRAINT IF EXISTS comandas_numero_key');
+    await this.pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS comandas_numero_em_uso ON comandas (numero) WHERE status <> 'devolvida'`);
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS sorteios (
         id TEXT PRIMARY KEY,
@@ -91,7 +94,10 @@ class PgStore {
     return rows[0] || null;
   }
   async byNumero(numero) {
-    const { rows } = await this.pool.query('SELECT id, numero, nome FROM comandas WHERE numero = $1', [numero]);
+    const { rows } = await this.pool.query(
+      `SELECT id, numero, nome FROM comandas WHERE numero = $1 AND status <> 'devolvida' ORDER BY criado_em DESC LIMIT 1`,
+      [numero]
+    );
     return rows[0] || null;
   }
   async create(data) {
@@ -192,7 +198,7 @@ class FileStore {
     return this.rows.find((r) => r.id === id) || null;
   }
   async byNumero(numero) {
-    return this.rows.find((r) => r.numero === numero) || null;
+    return this.rows.find((r) => r.numero === numero && r.status !== 'devolvida') || null; // só as em uso
   }
   async create(data) {
     const now = new Date().toISOString();
@@ -238,20 +244,27 @@ export async function createStore() {
     addSorteio: (s) => store.addSorteio(s),
     setSituacaoSorteio: (id, situacao) => store.setSituacaoSorteio(id, situacao),
     zerarSorteios: () => store.zerarSorteios(),
+    // Um número só pode estar em uma comanda em uso; depois de devolvida, o cartão pode ir para outra pessoa
     async create(input) {
       const data = clean(input);
       validate(data);
-      if (await store.byNumero(data.numero)) {
-        throw new ValidationError(`A comanda ${data.numero} já está cadastrada.`);
+      if ((data.status || 'ativa') !== 'devolvida') {
+        const other = await store.byNumero(data.numero);
+        if (other) throw new ValidationError(`A comanda ${data.numero} está em uso por ${other.nome}. Dê baixa (devolvida) antes de cadastrar outra pessoa.`);
       }
       return store.create(data);
     },
     async update(id, input) {
       const data = clean(input);
       validate(data, true);
-      if (data.numero) {
-        const other = await store.byNumero(data.numero);
-        if (other && other.id !== id) throw new ValidationError(`A comanda ${data.numero} já está cadastrada para ${other.nome}.`);
+      if (data.numero || data.status) {
+        const atual = await store.get(id);
+        if (!atual) return null;
+        const numero = data.numero || atual.numero;
+        if ((data.status || atual.status) !== 'devolvida') {
+          const other = await store.byNumero(numero);
+          if (other && other.id !== id) throw new ValidationError(`A comanda ${numero} está em uso por ${other.nome}.`);
+        }
       }
       return store.update(id, data);
     },

@@ -59,6 +59,7 @@ app.post('/api/logout', (_req, res) => {
 const admin = montarAdmin(store);
 app.use('/api/admin', admin.router);
 app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get('/devolucao', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'devolucao.html')));
 app.get('/sorteio', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'sorteio.html')));
 
 app.use('/api', (req, res, next) => (authed(req) ? next() : res.status(401).json({ erro: 'Faça login.' })));
@@ -68,7 +69,7 @@ app.use('/api', (req, res, next) => (authed(req) ? next() : res.status(401).json
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((err) => {
     if (err instanceof ValidationError) return res.status(400).json({ erro: err.message });
-    if (err?.code === '23505') return res.status(400).json({ erro: 'Essa comanda já está cadastrada.' });
+    if (err?.code === '23505') return res.status(400).json({ erro: 'Essa comanda está em uso. Dê baixa (devolvida) antes de cadastrar outra pessoa.' });
     console.error(err);
     res.status(500).json({ erro: 'Erro interno. Tente novamente.' });
   });

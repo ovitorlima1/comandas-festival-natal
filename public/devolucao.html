@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a1c22">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Devolução em lote · Comandas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237a1c22'/><path d='M32 10 50 50H14Z' fill='%231f5d3a' stroke='%23e3c27a' stroke-width='3'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/devolucao.css">
+</head>
+<body class="admin">
+  <header class="topo topo-admin">
+    <div class="ramo ramo-esq" aria-hidden="true"></div>
+    <div class="ramo ramo-dir" aria-hidden="true"></div>
+    <p class="sobretitulo">Devolução em lote</p>
+    <h1>Festival <span>de</span> Natal</h1>
+    <a class="sair link-sorteio" href="/admin">← Admin</a>
+  </header>
+
+  <section id="tela-login" class="painel login" hidden>
+    <h2>Entrar com a senha do admin</h2>
+    <p id="aviso-config" class="aviso" hidden>
+      O admin ainda não tem senha. No Replit, abra <strong>Secrets</strong>, crie <code>ADMIN_PASSWORD</code> e republique o app.
+    </p>
+    <form id="form-login">
+      <label>Senha do admin
+        <input type="password" name="senha" autocomplete="current-password" required>
+      </label>
+      <p class="erro" id="erro-login"></p>
+      <button class="btn primario" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <main id="painel" class="admin-main dev-main" hidden>
+    <section class="painel">
+      <h2 class="dev-titulo">1. Fotografe os cartões devolvidos</h2>
+      <p class="dev-ajuda">Uma foto por cartão, com a etiqueta amarela visível. A IA lê o número de cada foto; confira e corrija se precisar.</p>
+      <div class="dev-botoes">
+        <label class="btn primario dev-arquivo">📷 Tirar foto
+          <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+        <label class="btn leve dev-arquivo">🖼️ Escolher várias da galeria
+          <input id="in-galeria" type="file" accept="image/*" multiple hidden>
+        </label>
+      </div>
+      <form id="form-manual" class="dev-manual">
+        <input name="numero" inputmode="numeric" autocomplete="off" placeholder="Ou digite o número">
+        <button class="btn leve" type="submit">Adicionar</button>
+      </form>
+    </section>
+
+    <section class="painel">
+      <div class="dev-cab">
+        <h2 class="dev-titulo">2. Confira o lote</h2>
+        <button id="btn-limpar" class="btn leve" type="button" hidden>Limpar lote</button>
+      </div>
+      <p id="dev-resumo" class="contagem">Nenhum cartão ainda.</p>
+      <ul id="lote" class="lote"></ul>
+    </section>
+  </main>
+
+  <div id="barra-baixa" class="barra-baixa" hidden>
+    <span id="baixa-info"></span>
+    <button id="btn-baixar" class="btn primario" type="button">Dar baixa</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/ocr.js" defer></script>
+  <script src="/devolucao.js" defer></script>
+</body>
+</html>

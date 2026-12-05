@@ -3,6 +3,8 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { ValidationError } from './db.js';
 import { montarSorteio } from './sorteio.js';
+import Anthropic from '@anthropic-ai/sdk';
+import { visaoAtiva, lerNumeroComIA } from './visao.js';
 
 const COOKIE = 'comandas_admin';
 const VALOR_PERDA = Number(process.env.VALOR_PERDA || 200);
@@ -50,7 +52,7 @@ export function montarAdmin(store) {
   const wrap = (fn) => (req, res) =>
     fn(req, res).catch((err) => {
       if (err instanceof ValidationError) return res.status(400).json({ erro: err.message });
-      if (err?.code === '23505') return res.status(400).json({ erro: 'Essa comanda já está cadastrada.' });
+      if (err?.code === '23505') return res.status(400).json({ erro: 'Esse número já está em uso em outra comanda ativa.' });
       console.error(err);
       res.status(500).json({ erro: 'Erro interno. Tente novamente.' });
     });
@@ -102,6 +104,60 @@ export function montarAdmin(store) {
 
   r.delete('/comandas/:id', wrap(async (req, res) => {
     (await store.remove(req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ erro: 'Comanda não encontrada.' });
+  }));
+
+  // ---------------------------------------------------------- devolução em lote
+  // Leitura do número pela IA (mesma da página de cadastro, mas com o login do admin)
+  r.post('/ler-numero', async (req, res) => {
+    if (!visaoAtiva) return res.status(501).json({ erro: 'Leitura por IA não configurada.' });
+    try {
+      res.json(await lerNumeroComIA(req.body?.imagem));
+    } catch (err) {
+      if (err instanceof Anthropic.RateLimitError) {
+        console.warn('Claude API limite de uso (429)', err.message);
+        return res.status(429).json({ erro: 'IA ocupada, tente de novo.' });
+      }
+      if (err instanceof Anthropic.APIError) {
+        console.error('Claude API', err.status, err.message);
+        return res.status(502).json({ erro: 'Falha na leitura por IA.' });
+      }
+      console.error(err);
+      res.status(400).json({ erro: err.message });
+    }
+  });
+
+  // Confere uma lista de números: aceita o número completo ou os 6 últimos dígitos
+  function localizar(rows, numero) {
+    const n = String(numero || '').replace(/\D/g, '');
+    if (n.length < 6) return { numero: n, situacao: 'invalido' };
+    let achadas = rows.filter((c) => c.numero === n);
+    if (!achadas.length) {
+      achadas = rows.filter((c) => c.numero.endsWith(n.slice(-6)));
+      const numeros = [...new Set(achadas.map((c) => c.numero))];
+      if (numeros.length > 1) return { numero: n, situacao: 'ambigua', opcoes: numeros };
+    }
+    if (!achadas.length) return { numero: n, situacao: 'nao_encontrada' };
+    // o cartão pode ter sido reusado: vale a comanda em uso; se todas já voltaram, mostra a mais recente
+    const emUso = achadas.find((c) => c.status !== 'devolvida');
+    const c = emUso || achadas[0];
+    return { numero: n, situacao: emUso ? 'ok' : 'ja_devolvida', id: c.id, comanda: c.numero, nome: c.nome, status: c.status };
+  }
+
+  r.post('/devolucao/conferir', wrap(async (req, res) => {
+    const numeros = Array.isArray(req.body?.numeros) ? req.body.numeros.slice(0, 300) : [];
+    const rows = await store.list('');
+    res.json(numeros.map((n) => localizar(rows, n)));
+  }));
+
+  // Dá baixa (status "devolvida") em várias comandas de uma vez
+  r.post('/devolucao/baixar', wrap(async (req, res) => {
+    const ids = [...new Set(Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 300) : [])];
+    const resultado = [];
+    for (const id of ids) {
+      const row = await store.update(String(id), { status: 'devolvida' }).catch(() => null);
+      resultado.push({ id, ok: !!row, numero: row?.numero, nome: row?.nome });
+    }
+    res.json({ baixadas: resultado.filter((x) => x.ok).length, resultado });
   }));
 
   r.get('/exportar.csv', wrap(async (req, res) => {
