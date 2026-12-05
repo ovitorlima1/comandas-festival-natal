@@ -3,6 +3,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { ValidationError } from './db.js';
 import { montarSorteio } from './sorteio.js';
+import { contarPessoas } from './pessoas.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { visaoAtiva, lerNumeroComIA } from './visao.js';
 
@@ -71,6 +72,7 @@ export function montarAdmin(store) {
       semContato: rows.filter((c) => !c.telefone && !c.email).length,
       masculino: rows.filter((c) => c.sexo === 'masculino').length,
       feminino: rows.filter((c) => c.sexo === 'feminino').length,
+      pessoas: contarPessoas(rows),
     });
   }));
 

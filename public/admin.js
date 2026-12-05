@@ -82,6 +82,11 @@
       const [resumo, lista] = await Promise.all([api('/api/admin/resumo'), api('/api/admin/comandas')]);
       todas = lista;
       $('#k-total').textContent = resumo.total;
+      const p = resumo.pessoas;
+      $('#k-pessoas').textContent = p.total;
+      $('#k-pessoas-sexo').textContent = `${p.masculino} masc. · ${p.feminino} fem.${p.semSexo ? ` · ${p.semSexo} sem sexo` : ''}`;
+      $('#k-pessoas-agora').textContent = `${p.noEvento} no evento agora`;
+      $('#k-pessoas-voltaram').textContent = (p.voltaram === 1 ? '1 saiu e voltou' : `${p.voltaram} saíram e voltaram`) + (p.soPeloNome ? ` · ${p.soPeloNome} sem CPF (só pelo nome)` : '');
       $('#k-hoje').textContent = `${resumo.hoje} hoje`;
       $('#k-sexo').textContent = `${resumo.masculino} masc. · ${resumo.feminino} fem.`;
       $('#k-ativas').textContent = resumo.ativas;

@@ -14,7 +14,10 @@
   margin: -16px 0 14px;
   position: relative;
 }
-@media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 760px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .kpis { grid-template-columns: repeat(5, 1fr); } }
+.kpi.pessoas { border-top-color: var(--vermelho); background: #fff8f0; }
+@media (max-width: 759px) { .kpi.pessoas { grid-column: 1 / -1; } }
 .kpi {
   display: grid;
   gap: 2px;
@@ -42,7 +45,7 @@
 /* ---------------------------------------------------------------- barra */
 .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .barra input { flex: 1 1 260px; }
-.barra-acoes { display: flex; gap: 8px; }
+.barra-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 .contagem { margin: 0 0 8px; font-size: 13px; color: var(--tinta-2); }
 
 /* ---------------------------------------------------------------- tabela */
