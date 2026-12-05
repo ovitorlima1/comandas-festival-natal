@@ -293,3 +293,20 @@ main > .painel:first-child { margin-top: -14px; position: relative; }
 .rodape { text-align: center; padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
 .rodape a { color: var(--tinta-2); font-size: 13px; text-decoration: none; border-bottom: 1px dotted currentColor; }
 .rodape a:hover { color: var(--verde); }
+
+/* ---------------------------------------------------------------- sexo (botões grandes para toque) */
+.campo-sexo { display: grid; gap: 6px; }
+.rotulo { font-size: 13px; font-weight: 600; color: var(--tinta-2); }
+.escolha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.escolha label { display: block; cursor: pointer; }
+.escolha input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.escolha span {
+  display: block; text-align: center;
+  padding: 12px; border-radius: 10px;
+  border: 1px solid var(--linha); background: #fffdf8;
+  font: 600 15px Inter, sans-serif; color: var(--tinta);
+  transition: background .15s, border-color .15s;
+}
+.escolha input:checked + span { background: var(--verde); border-color: var(--verde); color: #fff; }
+.escolha input:focus-visible + span { box-shadow: 0 0 0 3px rgba(44, 122, 77, .25); }
+.campo-sexo.invalido .escolha span { border-color: var(--perigo); }

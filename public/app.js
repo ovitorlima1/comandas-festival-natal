@@ -158,6 +158,10 @@
   });
   form.numero.addEventListener('change', (e) => e.target.value && avisarDuplicada(e.target.value));
 
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'sexo') $('.campo-sexo').classList.remove('invalido');
+  });
+
   // ------------------------------------------------------------ salvar
   function limparForm() {
     form.reset();
@@ -168,6 +172,7 @@
     $('#captura-vazia').hidden = false;
     $('#foto-acoes').hidden = true;
     $('#erro-form').textContent = '';
+    $('.campo-sexo').classList.remove('invalido');
     estadoNumero(null, DICA_PADRAO);
   }
 
@@ -177,6 +182,7 @@
     const dados = {
       numero: form.numero.value,
       nome: form.nome.value,
+      sexo: form.querySelector('input[name=sexo]:checked')?.value || '',
       telefone: form.telefone.value,
       documento: form.documento.value,
       email: form.email.value,
@@ -185,6 +191,11 @@
     };
     if (!dados.numero) return ($('#erro-form').textContent = 'Informe o número da comanda.'), form.numero.focus();
     if (!dados.nome.trim()) return ($('#erro-form').textContent = 'Informe o nome do cliente.'), form.nome.focus();
+    if (!dados.sexo) {
+      $('.campo-sexo').classList.add('invalido');
+      $('#erro-form').textContent = 'Marque se o cliente é masculino ou feminino.';
+      return form.querySelector('input[name=sexo]').focus();
+    }
 
     const btn = $('#btn-salvar');
     btn.disabled = true;

@@ -36,6 +36,8 @@
   const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const rotulo = { ativa: 'Ativa', devolvida: 'Devolvida', perdida: 'Perdida' };
+  const sexoNome = { masculino: 'Masculino', feminino: 'Feminino' };
+  const sexoCurto = { masculino: 'Masc.', feminino: 'Fem.' };
 
   // ------------------------------------------------------------ sessão
   function mostrarLogin(configurado) {
@@ -79,6 +81,7 @@
       todas = lista;
       $('#k-total').textContent = resumo.total;
       $('#k-hoje').textContent = `${resumo.hoje} hoje`;
+      $('#k-sexo').textContent = `${resumo.masculino} masc. · ${resumo.feminino} fem.`;
       $('#k-ativas').textContent = resumo.ativas;
       $('#k-devolvidas').textContent = resumo.devolvidas;
       $('#k-perdidas').textContent = resumo.perdidas;
@@ -109,7 +112,8 @@
           ? `<img class="miniatura" loading="lazy" alt="" src="/api/admin/comandas/${esc(c.id)}/foto">`
           : '<span class="miniatura vazia">sem foto</span>'}</td>
         <td class="comanda"><span class="num">${esc(c.numero)}</span></td>
-        <td class="cliente"><strong>${esc(c.nome)}</strong><small>${esc([c.telefone, c.documento].filter(Boolean).join(' · ') || 'sem contato')}</small></td>
+        <td class="cliente"><strong>${esc(c.nome)}</strong><small>${esc([sexoCurto[c.sexo], c.telefone, c.documento].filter(Boolean).join(' · ') || 'sem contato')}</small></td>
+        <td class="sexo">${esc(sexoNome[c.sexo] || '—')}</td>
         <td class="tel">${esc(c.telefone || '—')}</td>
         <td class="doc">${esc(c.documento || '—')}</td>
         <td class="situacao"><span class="selo ${esc(c.status)}">${esc(rotulo[c.status] || c.status)}</span></td>
@@ -155,6 +159,7 @@
       fd.email.value = c.email || '';
       fd.observacao.value = c.observacao || '';
       $$('input[name=status]', fd).forEach((r) => (r.checked = r.value === (c.status || 'ativa')));
+      $$('input[name=sexo]', fd).forEach((r) => (r.checked = r.value === c.sexo));
       const fotoUrl = `/api/admin/comandas/${c.id}/foto`;
       $('#d-foto').hidden = !c.tem_foto;
       $('#d-sem-foto').hidden = c.tem_foto;
@@ -192,6 +197,8 @@
       observacao: fd.observacao.value,
       status: fd.querySelector('input[name=status]:checked')?.value || 'ativa',
     };
+    const sexo = fd.querySelector('input[name=sexo]:checked')?.value;
+    if (sexo) dados.sexo = sexo; // cadastros antigos podem ficar sem sexo
     if (!dados.numero || !dados.nome.trim()) return ($('#erro-detalhe').textContent = 'Número e nome são obrigatórios.');
     const btn = $('#btn-salvar');
     btn.disabled = true;

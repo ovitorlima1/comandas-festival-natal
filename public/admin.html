@@ -40,7 +40,7 @@
   <main id="painel" class="admin-main" hidden>
     <!-- Resumo -->
     <section class="kpis" aria-label="Resumo">
-      <button class="kpi" data-status=""><span class="kpi-rotulo">Total</span><strong id="k-total">0</strong><small id="k-hoje">0 hoje</small></button>
+      <button class="kpi" data-status=""><span class="kpi-rotulo">Total</span><strong id="k-total">0</strong><small id="k-hoje">0 hoje</small><small id="k-sexo" class="k-sexo"></small></button>
       <button class="kpi ativa" data-status="ativa"><span class="kpi-rotulo">Ativas</span><strong id="k-ativas">0</strong><small>com o cliente</small></button>
       <button class="kpi devolvida" data-status="devolvida"><span class="kpi-rotulo">Devolvidas</span><strong id="k-devolvidas">0</strong><small>cartão de volta</small></button>
       <button class="kpi perdida" data-status="perdida"><span class="kpi-rotulo">Perdidas</span><strong id="k-perdidas">0</strong><small id="k-valor">R$ 0,00 a cobrar</small></button>
@@ -70,6 +70,7 @@
               <th class="col-foto"><span class="sr">Foto</span></th>
               <th>Comanda</th>
               <th>Cliente</th>
+              <th class="col-sexo">Sexo</th>
               <th class="col-tel">Telefone</th>
               <th class="col-doc">CPF / doc.</th>
               <th>Situação</th>
@@ -108,6 +109,12 @@
           </label>
           <label>Nome completo
             <input name="nome" required>
+          </label>
+          <label>Sexo
+            <div class="status-opcoes" role="radiogroup">
+              <label class="status-op"><input type="radio" name="sexo" value="masculino"> Masculino</label>
+              <label class="status-op"><input type="radio" name="sexo" value="feminino"> Feminino</label>
+            </div>
           </label>
           <div class="duas">
             <label>Telefone / WhatsApp

@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const FIELDS = ['numero', 'nome', 'telefone', 'documento', 'email', 'observacao', 'status', 'foto'];
+const FIELDS = ['numero', 'nome', 'sexo', 'telefone', 'documento', 'email', 'observacao', 'status', 'foto'];
 export const STATUS = ['ativa', 'devolvida', 'perdida'];
+export const SEXOS = ['masculino', 'feminino'];
 
 function clean(input) {
   const out = {};
@@ -15,6 +16,7 @@ function clean(input) {
   }
   if (out.numero !== undefined) out.numero = out.numero.replace(/\D/g, '');
   if (out.status !== undefined && !STATUS.includes(out.status)) out.status = 'ativa';
+  if (out.sexo) out.sexo = out.sexo.toLowerCase();
   return out;
 }
 
@@ -26,6 +28,9 @@ function validate(data, partial = false) {
   }
   if (!partial || data.nome !== undefined) {
     if (!data.nome) throw new ValidationError('Informe o nome do cliente.');
+  }
+  if (!partial || data.sexo !== undefined) {
+    if (!SEXOS.includes(data.sexo)) throw new ValidationError('Informe se o cliente é masculino ou feminino.');
   }
   if (data.foto && data.foto.length > 1_500_000) throw new ValidationError('Foto muito grande.');
 }
@@ -53,10 +58,12 @@ class PgStore {
         criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
         atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
       )`);
+    // Coluna adicionada depois do lançamento: cadastros antigos ficam sem sexo (NULL)
+    await this.pool.query('ALTER TABLE comandas ADD COLUMN IF NOT EXISTS sexo TEXT');
     this.kind = 'postgres';
   }
   async list(q) {
-    const cols = 'id, numero, nome, telefone, documento, email, observacao, status, criado_em, atualizado_em, (foto IS NOT NULL) AS tem_foto';
+    const cols = 'id, numero, nome, sexo, telefone, documento, email, observacao, status, criado_em, atualizado_em, (foto IS NOT NULL) AS tem_foto';
     if (q) {
       const like = `%${q}%`;
       const { rows } = await this.pool.query(
@@ -79,9 +86,9 @@ class PgStore {
   async create(data) {
     const id = crypto.randomUUID();
     const { rows } = await this.pool.query(
-      `INSERT INTO comandas (id, numero, nome, telefone, documento, email, observacao, status, foto)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [id, data.numero, data.nome, data.telefone || null, data.documento || null, data.email || null,
+      `INSERT INTO comandas (id, numero, nome, sexo, telefone, documento, email, observacao, status, foto)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [id, data.numero, data.nome, data.sexo, data.telefone || null, data.documento || null, data.email || null,
         data.observacao || null, data.status || 'ativa', data.foto || null]
     );
     return rows[0];
@@ -137,7 +144,7 @@ class FileStore {
   async create(data) {
     const now = new Date().toISOString();
     const row = {
-      id: crypto.randomUUID(), numero: data.numero, nome: data.nome, telefone: data.telefone || null,
+      id: crypto.randomUUID(), numero: data.numero, nome: data.nome, sexo: data.sexo, telefone: data.telefone || null,
       documento: data.documento || null, email: data.email || null, observacao: data.observacao || null,
       status: data.status || 'ativa', foto: data.foto || null, criado_em: now, atualizado_em: now,
     };

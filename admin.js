@@ -64,6 +64,8 @@ export function montarAdmin(store) {
       valorPerdas: conta('perdida') * VALOR_PERDA,
       hoje: rows.filter((c) => new Date(c.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) === hoje).length,
       semContato: rows.filter((c) => !c.telefone && !c.email).length,
+      masculino: rows.filter((c) => c.sexo === 'masculino').length,
+      feminino: rows.filter((c) => c.sexo === 'feminino').length,
     });
   }));
 
@@ -102,7 +104,7 @@ export function montarAdmin(store) {
   r.get('/exportar.csv', wrap(async (req, res) => {
     let rows = await store.list('');
     if (req.query.status) rows = rows.filter((c) => c.status === req.query.status);
-    const cols = ['numero', 'nome', 'telefone', 'documento', 'email', 'status', 'observacao', 'criado_em', 'atualizado_em'];
+    const cols = ['numero', 'nome', 'sexo', 'telefone', 'documento', 'email', 'status', 'observacao', 'criado_em', 'atualizado_em'];
     const esc = (v) => `"${String(v instanceof Date ? v.toISOString() : v ?? '').replace(/"/g, '""')}"`;
     const csv = [cols.join(';'), ...rows.map((c) => cols.map((k) => esc(c[k])).join(';'))].join('\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
