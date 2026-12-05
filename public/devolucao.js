@@ -31,10 +31,10 @@
   }
 
   // ------------------------------------------------------------ fotos e leitura
-  function adicionarFotos(files) {
+  function adicionarFotos(files, origem) {
     for (const file of files) {
       if (!file.type.startsWith('image/')) continue;
-      const it = { chave: ++seq, miniatura: URL.createObjectURL(file), numero: '', estado: 'lendo' };
+      const it = { chave: ++seq, miniatura: URL.createObjectURL(file), numero: '', estado: 'lendo', origem };
       itens.unshift(it);
       fila.push({ it, file });
     }
@@ -151,8 +151,8 @@
   }
 
   // ------------------------------------------------------------ eventos
-  $('#in-camera').addEventListener('change', (e) => { adicionarFotos(e.target.files); e.target.value = ''; });
-  $('#in-galeria').addEventListener('change', (e) => { adicionarFotos(e.target.files); e.target.value = ''; });
+  $('#in-camera').addEventListener('change', (e) => { adicionarFotos(e.target.files, 'camera'); e.target.value = ''; });
+  $('#in-galeria').addEventListener('change', (e) => { adicionarFotos(e.target.files, 'galeria'); e.target.value = ''; });
 
   $('#form-manual').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -186,6 +186,7 @@
     if (itens.some((it) => it.estado === 'ok') && !confirm('Limpar o lote? Os cartões ainda não baixados saem da lista.')) return;
     itens = [];
     fila.length = 0;
+    $('#aviso-fotos').hidden = true;
     render();
   });
 
@@ -200,11 +201,33 @@
       const ok = new Set(r.resultado.filter((x) => x.ok).map((x) => x.id));
       prontos.forEach((it) => { if (ok.has(it.conf.id)) it.estado = 'baixada'; });
       toast(`${r.baixadas} comanda${r.baixadas === 1 ? '' : 's'} devolvida${r.baixadas === 1 ? '' : 's'}.`);
+      orientarLimpeza();
     } catch (err) {
       toast(err.message);
     }
     render();
   });
+
+  // O navegador não deixa um site apagar fotos do aparelho: explicamos como fazer em cada um
+  function orientarLimpeza() {
+    const daGaleria = itens.filter((it) => it.estado === 'baixada' && it.origem === 'galeria').length;
+    const box = $('#aviso-fotos');
+    if (!daGaleria) {
+      box.hidden = false;
+      box.innerHTML = '✅ Baixa concluída. As fotos tiradas por esta página não ficaram salvas no aparelho — não há nada para apagar.';
+      return;
+    }
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const passos = ios
+      ? 'No iPhone: abra <strong>Fotos</strong> → <strong>Recentes</strong> → <strong>Selecionar</strong>, toque nas fotos dos cartões (ou arraste o dedo sobre elas) → <strong>lixeira</strong>. Depois, em <strong>Álbuns → Apagados</strong>, toque em <strong>Selecionar → Apagar Tudo</strong> para liberar espaço.'
+      : android
+        ? 'No Android: abra a <strong>Galeria</strong> ou o <strong>Google Fotos</strong>, toque e segure a primeira foto do cartão, marque as outras e toque em <strong>Excluir / Mover para a lixeira</strong>. Para apagar de vez, esvazie a <strong>Lixeira</strong>.'
+        : 'No Mac: no app <strong>Fotos</strong>, clique na primeira foto, segure <kbd>⌘</kbd> e clique nas outras, aperte <kbd>⌘</kbd>+<kbd>Delete</kbd>; depois esvazie <strong>Apagados Recentemente</strong>. Se vieram de uma pasta, selecione no Finder e aperte <kbd>⌘</kbd>+<kbd>Delete</kbd>.';
+    box.hidden = false;
+    box.innerHTML = `✅ Baixa concluída. <strong>${daGaleria} foto${daGaleria === 1 ? '' : 's'} veio${daGaleria === 1 ? '' : 'ram'} da galeria</strong> e continua${daGaleria === 1 ? '' : 'm'} salva${daGaleria === 1 ? '' : 's'} no aparelho — o navegador não permite que o site apague. ${passos}`;
+  }
 
   window.addEventListener('beforeunload', (e) => {
     if (itens.some((it) => ['ok', 'lendo', 'conferindo'].includes(it.estado))) e.preventDefault();

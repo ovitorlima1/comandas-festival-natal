@@ -36,3 +36,5 @@
 }
 .barra-baixa span { font-size: 14px; color: var(--tinta-2); }
 .barra-baixa .btn { padding: 12px 20px; font-size: 16px; }
+.dev-limpeza { margin: 0 0 10px; line-height: 1.5; }
+.dev-limpeza kbd { border: 1px solid #d8c48a; border-radius: 4px; padding: 0 4px; font: inherit; background: #fff; }

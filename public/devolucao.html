@@ -40,7 +40,7 @@
   <main id="painel" class="admin-main dev-main" hidden>
     <section class="painel">
       <h2 class="dev-titulo">1. Fotografe os cartões devolvidos</h2>
-      <p class="dev-ajuda">Uma foto por cartão, com a etiqueta amarela visível. A IA lê o número de cada foto; confira e corrija se precisar.</p>
+      <p class="dev-ajuda">Uma foto por cartão, com a etiqueta amarela visível. A IA lê o número de cada foto; confira e corrija se precisar.<br><strong>Prefira "Tirar foto":</strong> as fotos tiradas por aqui não ficam salvas no aparelho.</p>
       <div class="dev-botoes">
         <label class="btn primario dev-arquivo">📷 Tirar foto
           <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
@@ -61,6 +61,7 @@
         <button id="btn-limpar" class="btn leve" type="button" hidden>Limpar lote</button>
       </div>
       <p id="dev-resumo" class="contagem">Nenhum cartão ainda.</p>
+      <div id="aviso-fotos" class="aviso dev-limpeza" hidden></div>
       <ul id="lote" class="lote"></ul>
     </section>
   </main>
