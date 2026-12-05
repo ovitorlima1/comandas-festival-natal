@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a1c22">
+  <title>Comandas · Festival de Natal</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237a1c22'/><path d='M32 10 50 50H14Z' fill='%231f5d3a' stroke='%23e3c27a' stroke-width='3'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="ramo ramo-esq" aria-hidden="true"></div>
+    <div class="ramo ramo-dir" aria-hidden="true"></div>
+    <p class="sobretitulo">Cadastro de comandas</p>
+    <h1>Festival <span>de</span> Natal</h1>
+    <button id="btn-sair" class="sair" hidden>Sair</button>
+  </header>
+
+  <!-- Login (só aparece se APP_PASSWORD estiver configurada) -->
+  <section id="tela-login" class="painel login" hidden>
+    <h2>Acesso da equipe</h2>
+    <form id="form-login">
+      <label>Senha
+        <input type="password" name="senha" autocomplete="current-password" required>
+      </label>
+      <p class="erro" id="erro-login"></p>
+      <button class="btn primario" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <main id="app" hidden>
+    <nav class="abas" role="tablist">
+      <button role="tab" class="aba ativa" data-aba="cadastro" aria-selected="true">Nova comanda</button>
+      <button role="tab" class="aba" data-aba="lista" aria-selected="false">Comandas <span id="contador" class="contador">0</span></button>
+    </nav>
+
+    <!-- ================= CADASTRO ================= -->
+    <section id="aba-cadastro" class="painel">
+      <form id="form-comanda" autocomplete="off" novalidate>
+        <input type="hidden" name="id">
+
+        <div class="foto-bloco">
+          <label class="captura" id="captura">
+            <input id="input-foto" type="file" accept="image/*" capture="environment" hidden>
+            <img id="preview" alt="Foto do cartão da comanda" hidden>
+            <span class="captura-vazia" id="captura-vazia">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+              <strong>Fotografar o cartão</strong>
+              <small>Enquadre o cartão inteiro, com o número amarelo visível</small>
+            </span>
+          </label>
+          <div class="ocr-status" id="ocr-status" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="ocr-texto">Lendo o número…</span>
+          </div>
+          <div class="foto-acoes" id="foto-acoes" hidden>
+            <button type="button" class="btn leve" id="btn-refoto">Tirar outra foto</button>
+            <button type="button" class="btn leve" id="btn-reler">Ler de novo</button>
+          </div>
+        </div>
+
+        <label class="campo-numero">Número da comanda
+          <input name="numero" inputmode="numeric" pattern="[0-9]*" placeholder="Ex.: 3273648651" required>
+          <small id="dica-numero">Preenchido pela foto. Confira com o cartão antes de salvar.</small>
+        </label>
+
+        <fieldset>
+          <legend>Cliente</legend>
+          <label>Nome completo
+            <input name="nome" autocomplete="off" required>
+          </label>
+          <div class="duas">
+            <label>Telefone / WhatsApp
+              <input name="telefone" inputmode="tel" placeholder="(00) 00000-0000">
+            </label>
+            <label>CPF / documento
+              <input name="documento" inputmode="numeric" placeholder="000.000.000-00">
+            </label>
+          </div>
+          <label>E-mail
+            <input name="email" type="email" inputmode="email" placeholder="opcional">
+          </label>
+          <label>Observação
+            <textarea name="observacao" rows="2" placeholder="opcional"></textarea>
+          </label>
+          <label id="campo-status" hidden>Situação da comanda
+            <select name="status">
+              <option value="ativa">Ativa (com o cliente)</option>
+              <option value="devolvida">Devolvida</option>
+              <option value="perdida">Perdida (cobrar R$ 200,00)</option>
+            </select>
+          </label>
+        </fieldset>
+
+        <p class="erro" id="erro-form" role="alert"></p>
+        <div class="acoes">
+          <button type="button" class="btn leve" id="btn-cancelar" hidden>Cancelar edição</button>
+          <button type="button" class="btn perigo" id="btn-excluir" hidden>Excluir</button>
+          <button type="submit" class="btn primario" id="btn-salvar">Salvar comanda</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ================= LISTA ================= -->
+    <section id="aba-lista" class="painel" hidden>
+      <div class="lista-topo">
+        <input id="busca" type="search" placeholder="Buscar por número, nome, telefone ou CPF">
+        <a class="btn leve" href="/api/exportar.csv" download>Exportar CSV</a>
+      </div>
+      <div class="filtros" id="filtros">
+        <button class="filtro ativo" data-status="">Todas</button>
+        <button class="filtro" data-status="ativa">Ativas</button>
+        <button class="filtro" data-status="devolvida">Devolvidas</button>
+        <button class="filtro" data-status="perdida">Perdidas</button>
+      </div>
+      <ul id="lista" class="lista"></ul>
+      <p id="vazio" class="vazio" hidden>Nenhuma comanda encontrada.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+  <script src="ocr.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

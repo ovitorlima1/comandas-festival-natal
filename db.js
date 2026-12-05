@@ -1,0 +1,194 @@
+// Camada de dados: usa PostgreSQL quando DATABASE_URL existe (Replit, Neon, Supabase…)
+// e, sem ele, grava num arquivo JSON local (data/comandas.json) para desenvolvimento.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const FIELDS = ['numero', 'nome', 'telefone', 'documento', 'email', 'observacao', 'status', 'foto'];
+export const STATUS = ['ativa', 'devolvida', 'perdida'];
+
+function clean(input) {
+  const out = {};
+  for (const f of FIELDS) {
+    if (input[f] === undefined) continue;
+    out[f] = input[f] === null ? null : String(input[f]).trim();
+  }
+  if (out.numero !== undefined) out.numero = out.numero.replace(/\D/g, '');
+  if (out.status !== undefined && !STATUS.includes(out.status)) out.status = 'ativa';
+  return out;
+}
+
+export class ValidationError extends Error {}
+
+function validate(data, partial = false) {
+  if (!partial || data.numero !== undefined) {
+    if (!data.numero || data.numero.length < 4) throw new ValidationError('Informe o número da comanda (somente dígitos).');
+  }
+  if (!partial || data.nome !== undefined) {
+    if (!data.nome) throw new ValidationError('Informe o nome do cliente.');
+  }
+  if (data.foto && data.foto.length > 1_500_000) throw new ValidationError('Foto muito grande.');
+}
+
+// ---------------------------------------------------------------- PostgreSQL
+class PgStore {
+  constructor(url) {
+    this.url = url;
+  }
+  async init() {
+    const { default: pg } = await import('pg');
+    const ssl = /localhost|127\.0\.0\.1/.test(this.url) ? false : { rejectUnauthorized: false };
+    this.pool = new pg.Pool({ connectionString: this.url, ssl });
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS comandas (
+        id TEXT PRIMARY KEY,
+        numero TEXT NOT NULL UNIQUE,
+        nome TEXT NOT NULL,
+        telefone TEXT,
+        documento TEXT,
+        email TEXT,
+        observacao TEXT,
+        status TEXT NOT NULL DEFAULT 'ativa',
+        foto TEXT,
+        criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+        atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`);
+    this.kind = 'postgres';
+  }
+  async list(q) {
+    const cols = 'id, numero, nome, telefone, documento, email, observacao, status, criado_em, atualizado_em, (foto IS NOT NULL) AS tem_foto';
+    if (q) {
+      const like = `%${q}%`;
+      const { rows } = await this.pool.query(
+        `SELECT ${cols} FROM comandas WHERE numero ILIKE $1 OR nome ILIKE $1 OR telefone ILIKE $1 OR documento ILIKE $1 ORDER BY criado_em DESC`,
+        [like]
+      );
+      return rows;
+    }
+    const { rows } = await this.pool.query(`SELECT ${cols} FROM comandas ORDER BY criado_em DESC`);
+    return rows;
+  }
+  async get(id) {
+    const { rows } = await this.pool.query('SELECT * FROM comandas WHERE id = $1', [id]);
+    return rows[0] || null;
+  }
+  async byNumero(numero) {
+    const { rows } = await this.pool.query('SELECT id, numero, nome FROM comandas WHERE numero = $1', [numero]);
+    return rows[0] || null;
+  }
+  async create(data) {
+    const id = crypto.randomUUID();
+    const { rows } = await this.pool.query(
+      `INSERT INTO comandas (id, numero, nome, telefone, documento, email, observacao, status, foto)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, data.numero, data.nome, data.telefone || null, data.documento || null, data.email || null,
+        data.observacao || null, data.status || 'ativa', data.foto || null]
+    );
+    return rows[0];
+  }
+  async update(id, data) {
+    const keys = Object.keys(data);
+    if (!keys.length) return this.get(id);
+    const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
+    const { rows } = await this.pool.query(
+      `UPDATE comandas SET ${sets}, atualizado_em = now() WHERE id = $1 RETURNING *`,
+      [id, ...keys.map((k) => data[k] || null)]
+    );
+    return rows[0] || null;
+  }
+  async remove(id) {
+    const { rowCount } = await this.pool.query('DELETE FROM comandas WHERE id = $1', [id]);
+    return rowCount > 0;
+  }
+}
+
+// ---------------------------------------------------------------- Arquivo JSON
+class FileStore {
+  constructor(file) {
+    this.file = file;
+  }
+  async init() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    this.rows = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : [];
+    this.kind = 'arquivo';
+  }
+  save() {
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.rows));
+    fs.renameSync(tmp, this.file);
+  }
+  summary(r) {
+    const { foto, ...rest } = r;
+    return { ...rest, tem_foto: !!foto };
+  }
+  async list(q) {
+    const t = (q || '').toLowerCase();
+    return this.rows
+      .filter((r) => !t || [r.numero, r.nome, r.telefone, r.documento].some((v) => (v || '').toLowerCase().includes(t)))
+      .sort((a, b) => b.criado_em.localeCompare(a.criado_em))
+      .map((r) => this.summary(r));
+  }
+  async get(id) {
+    return this.rows.find((r) => r.id === id) || null;
+  }
+  async byNumero(numero) {
+    return this.rows.find((r) => r.numero === numero) || null;
+  }
+  async create(data) {
+    const now = new Date().toISOString();
+    const row = {
+      id: crypto.randomUUID(), numero: data.numero, nome: data.nome, telefone: data.telefone || null,
+      documento: data.documento || null, email: data.email || null, observacao: data.observacao || null,
+      status: data.status || 'ativa', foto: data.foto || null, criado_em: now, atualizado_em: now,
+    };
+    this.rows.push(row);
+    this.save();
+    return row;
+  }
+  async update(id, data) {
+    const row = this.rows.find((r) => r.id === id);
+    if (!row) return null;
+    for (const [k, v] of Object.entries(data)) row[k] = v || null;
+    row.atualizado_em = new Date().toISOString();
+    this.save();
+    return row;
+  }
+  async remove(id) {
+    const before = this.rows.length;
+    this.rows = this.rows.filter((r) => r.id !== id);
+    this.save();
+    return this.rows.length < before;
+  }
+}
+
+// ---------------------------------------------------------------- API pública
+export async function createStore() {
+  const store = process.env.DATABASE_URL
+    ? new PgStore(process.env.DATABASE_URL)
+    : new FileStore(path.resolve(process.env.DATA_FILE || 'data/comandas.json'));
+  await store.init();
+
+  return {
+    kind: store.kind,
+    list: (q) => store.list(q),
+    get: (id) => store.get(id),
+    remove: (id) => store.remove(id),
+    async create(input) {
+      const data = clean(input);
+      validate(data);
+      if (await store.byNumero(data.numero)) {
+        throw new ValidationError(`A comanda ${data.numero} já está cadastrada.`);
+      }
+      return store.create(data);
+    },
+    async update(id, input) {
+      const data = clean(input);
+      validate(data, true);
+      if (data.numero) {
+        const other = await store.byNumero(data.numero);
+        if (other && other.id !== id) throw new ValidationError(`A comanda ${data.numero} já está cadastrada para ${other.nome}.`);
+      }
+      return store.update(id, data);
+    },
+  };
+}
