@@ -74,6 +74,13 @@ class PgStore {
         situacao TEXT NOT NULL DEFAULT 'valido',
         criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
       )`);
+    // Configurações guardadas pelo admin (ex.: conexão com o PDV)
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS configuracoes (
+        chave TEXT PRIMARY KEY,
+        valor TEXT,
+        atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`);
     this.kind = 'postgres';
   }
   async list(q) {
@@ -142,6 +149,16 @@ class PgStore {
   async zerarSorteios() {
     await this.pool.query('DELETE FROM sorteios');
   }
+  async getConfig(chave) {
+    const { rows } = await this.pool.query('SELECT valor, atualizado_em FROM configuracoes WHERE chave = $1', [chave]);
+    return rows[0] || null;
+  }
+  async setConfig(chave, valor) {
+    if (valor == null) return void (await this.pool.query('DELETE FROM configuracoes WHERE chave = $1', [chave]));
+    await this.pool.query(
+      `INSERT INTO configuracoes (chave, valor, atualizado_em) VALUES ($1, $2, now())
+       ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [chave, valor]);
+  }
 }
 
 // ---------------------------------------------------------------- Arquivo JSON
@@ -154,6 +171,8 @@ class FileStore {
     this.rows = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : [];
     this.fileSorteios = this.file.replace(/\.json$/, '') + '-sorteios.json';
     this.sorteios = fs.existsSync(this.fileSorteios) ? JSON.parse(fs.readFileSync(this.fileSorteios, 'utf8')) : [];
+    this.fileConfig = this.file.replace(/\.json$/, '') + '-config.json';
+    this.config = fs.existsSync(this.fileConfig) ? JSON.parse(fs.readFileSync(this.fileConfig, 'utf8')) : {};
     this.kind = 'arquivo';
   }
   save() {
@@ -182,6 +201,15 @@ class FileStore {
   async zerarSorteios() {
     this.sorteios = [];
     this.save();
+  }
+  async getConfig(chave) {
+    return this.config[chave] || null;
+  }
+  async setConfig(chave, valor) {
+    if (valor == null) delete this.config[chave];
+    else this.config[chave] = { valor, atualizado_em: new Date().toISOString() };
+    fs.writeFileSync(this.fileConfig + '.tmp', JSON.stringify(this.config));
+    fs.renameSync(this.fileConfig + '.tmp', this.fileConfig);
   }
   summary(r) {
     const { foto, ...rest } = r;
@@ -244,6 +272,8 @@ export async function createStore() {
     addSorteio: (s) => store.addSorteio(s),
     setSituacaoSorteio: (id, situacao) => store.setSituacaoSorteio(id, situacao),
     zerarSorteios: () => store.zerarSorteios(),
+    getConfig: (chave) => store.getConfig(chave),
+    setConfig: (chave, valor) => store.setConfig(chave, valor),
     // Um número só pode estar em uma comanda em uso; depois de devolvida, o cartão pode ir para outra pessoa
     async create(input) {
       const data = clean(input);

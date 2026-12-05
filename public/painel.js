@@ -15,7 +15,7 @@
   };
 
   const chave = new URLSearchParams(location.search).get('chave') || '';
-  let dados = null, diaSel = '', timer = null, fuso = 'America/Recife', vista = null, metrica = 'presentes';
+  let fin = null, dados = null, diaSel = '', timer = null, fuso = 'America/Recife', vista = null, metrica = 'presentes';
 
   // ------------------------------------------------------------ formatação
   const num = (v) => (v == null ? '–' : Number(v).toLocaleString('pt-BR'));
@@ -33,6 +33,7 @@
     return new Date(Date.UTC(a, m - 1, dd, 12)).toLocaleDateString('pt-BR', curto ? { day: '2-digit', month: '2-digit', timeZone: 'UTC' } : { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
   };
   const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const brl0 = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
   // ------------------------------------------------------------ dica (tooltip) — funciona com mouse e toque
   const dica = $('#dica');
@@ -71,7 +72,7 @@
     const passo = Math.max(1, Math.round([1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= bruto)));
     return { passo, topo: Math.max(1, Math.ceil(max / passo) * passo) };
   }
-  function moldura(alvo, { L = 34, R = 8, T = 18, B = 24, altura } = {}) {
+  function moldura(alvo, { L = 44, R = 8, T = 18, B = 24, altura } = {}) {
     alvo.innerHTML = '';
     const largura = Math.max(280, alvo.clientWidth || 600);
     const alt = altura || (largura < 520 ? 200 : 240);
@@ -83,14 +84,14 @@
     for (let v = 0; v <= topo; v += passo) {
       const y = m.T + m.H - (v / topo) * m.H;
       el('line', { x1: m.L, x2: m.L + m.W, y1: y, y2: y, class: v ? 'grade' : 'base' }, g);
-      el('text', { x: m.L - 6, y: y + 4, 'text-anchor': 'end' }, g).textContent = num(v);
+      el('text', { x: m.L - 6, y: y + 4, 'text-anchor': 'end' }, g).textContent = v >= 10000 ? `${(v / 1000).toLocaleString('pt-BR')} mil` : num(v);
     }
   }
   const textoEixo = (m, x, txt, ancora = 'middle') =>
     (el('text', { x, y: m.T + m.H + 16, 'text-anchor': ancora, style: `font:500 11px Inter,sans-serif;fill:${cor('--tinta-2')}` }, m.svg).textContent = txt);
 
   // Barras (empilhadas quando há mais de uma série)
-  function barras(alvo, categorias, series, { titulo = '', rotuloDica = (c) => c } = {}) {
+  function barras(alvo, categorias, series, { titulo = '', rotuloDica = (c) => c, formato = num } = {}) {
     const totais = categorias.map((_, i) => series.reduce((s, se) => s + se.valores[i], 0));
     if (!totais.some(Boolean)) return void (alvo.innerHTML = '<p class="pv-vazio">Sem dados neste dia.</p>');
     const m = moldura(alvo);
@@ -120,8 +121,8 @@
       if (i % passoRotulo === 0) textoEixo(m, m.L + i * banda + banda / 2, cat);
       const alvoHover = el('rect', { x: m.L + i * banda, y: 0, width: banda, height: m.T + m.H, class: 'alvo' }, m.svg);
       ligarDica(alvoHover, (e) => {
-        const linhas = series.map((s) => linhaDica(s.cor(), s.nome, num(s.valores[i]))).join('');
-        mostrarDica(e, `<b>${esc(rotuloDica(cat))}</b>${series.length > 1 ? linhas + `<div>Total: <b>${num(totais[i])}</b></div>` : `<div><b>${num(totais[i])}</b></div>`}`);
+        const linhas = series.map((s) => linhaDica(s.cor(), s.nome, formato(s.valores[i]))).join('');
+        mostrarDica(e, `<b>${esc(rotuloDica(cat))}</b>${series.length > 1 ? linhas + `<div>Total: <b>${formato(totais[i])}</b></div>` : `<div><b>${formato(totais[i])}</b></div>`}`);
       });
     });
   }
@@ -440,6 +441,71 @@
     },
   };
 
+  // ------------------------------------------------------------ financeiro (PDV Legal)
+  function finOk() { return fin && fin.conectado && fin.resumo; }
+  function porPessoaHora() {
+    // vendas da hora ÷ média de pessoas no evento naquela hora
+    return fin.porHora.map((h) => {
+      const slots = dados.lotacao.filter((s) => s.hora === h.hora);
+      const media = slots.length ? slots.reduce((a, s) => a + s.presentes, 0) / slots.length : 0;
+      return { ...h, media, porPessoa: media >= 1 ? h.valor / media : null };
+    });
+  }
+  VISTAS.financeiro = {
+    titulo: 'Financeiro',
+    render(c) {
+      if (!finOk()) {
+        c.innerHTML = bloco('Financeiro indisponível', '', `<p class="pv-texto">${esc(fin?.erro || 'O PDV ainda não foi conectado.')}</p>`);
+        return;
+      }
+      const r = fin.resumo, pessoas = dados.resumo.pessoas.total;
+      const ticket = r.vendas ? r.valor / r.vendas : null;
+      const horas = fin.porHora.filter((h) => h.valor > 0);
+      const h0 = horas.length ? horas[0].hora : 0, h1 = horas.length ? horas[horas.length - 1].hora : 23;
+      const faixa = fin.porHora.filter((h) => h.hora >= h0 && h.hora <= h1);
+      const pph = porPessoaHora().filter((h) => h.hora >= h0 && h.hora <= h1);
+      const melhor = horas.reduce((a, b) => (b.valor > (a?.valor ?? -1) ? b : a), null);
+      const totalPg = fin.pagamentos.reduce((a, x) => a + x.valor, 0);
+      const maxProd = Math.max(1, ...fin.produtos.map((p) => p.quantidade));
+      c.innerHTML = miniHtml([
+        ['Faturamento', brl(r.valor), `${num(r.vendas)} vendas`],
+        ['Ticket médio', ticket == null ? '–' : brl(ticket), 'por venda'],
+        ['Gasto por pessoa', pessoas ? brl(r.valor / pessoas) : '–', `${num(pessoas)} pessoas únicas`],
+        ['Itens vendidos', num(r.itens), r.vendas ? `${(r.itens / r.vendas).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por venda` : ''],
+        ['Melhor hora', melhor ? hh(melhor.hora) : '–', melhor ? brl0(melhor.valor) : ''],
+        ['Descontos', brl(r.descontos), r.acrescimos ? `acréscimos ${brl(r.acrescimos)}` : ''],
+      ]) +
+        bloco('Vendas por hora', 'Faturamento de cada hora no PDV.', '<div class="pv-grafico" id="d-fin-hora"></div>' +
+          tabelaHtml(['Hora', 'Vendas (R$)', 'Pessoas no evento (média)', 'R$ por pessoa'], pph.map((h) => [hh(h.hora), brl(h.valor), h.media ? h.media.toFixed(0) : '–', h.porPessoa == null ? '–' : brl(h.porPessoa)]))) +
+        bloco('Quanto cada pessoa gasta, por hora', 'Vendas da hora divididas pela média de pessoas no evento naquela hora.', '<div class="pv-grafico" id="d-fin-pp"></div>') +
+        bloco('Formas de pagamento', '', totalPg ? medidores(fin.pagamentos.sort((a, b) => b.valor - a.valor).map((x) => [x.forma.charAt(0) + x.forma.slice(1).toLowerCase(), x.valor, null, `${brl0(x.valor)} · ${pct(x.valor / totalPg)}`]), totalPg) : '<p class="pv-vazio">Sem dados.</p>') +
+        bloco('Produtos mais vendidos', 'Os 10 com mais unidades no dia.', fin.produtos.length ? `<div class="pv-linhas">${fin.produtos.map((p, i) =>
+          `<div class="pv-produto"><span>${i + 1}. ${esc(p.nome.charAt(0) + p.nome.slice(1).toLowerCase())}</span><strong>${num(p.quantidade)} un.</strong><div class="trilho"><b style="width:${(p.quantidade / maxProd) * 100}%"></b></div><small>${brl(p.valor)}</small></div>`).join('')}</div>` : '<p class="pv-vazio">Sem dados.</p>') +
+        `<p class="pv-nota">Dados do PDV Legal (somente leitura), consultados às ${hm(fin.consultadoEm)} e atualizados a cada minuto.</p>`;
+      barras($('#d-fin-hora', c), faixa.map((h) => hh(h.hora)), [{ nome: 'Vendas', cor: () => cor('--s-um'), valores: faixa.map((h) => h.valor) }],
+        { titulo: 'Vendas por hora', rotuloDica: (x) => `${x} às ${x.replace('h', '')}h59`, formato: brl });
+      barras($('#d-fin-pp', c), pph.map((h) => hh(h.hora)), [{ nome: 'R$ por pessoa', cor: () => cor('--q3'), valores: pph.map((h) => h.porPessoa || 0) }],
+        { titulo: 'Gasto por pessoa por hora', rotuloDica: (x) => `${x} às ${x.replace('h', '')}h59`, formato: brl });
+    },
+  };
+  function renderFin() {
+    const card = $('#fin-card');
+    if (!fin || fin.oculto || !fin.configurado) return void (card.hidden = true);
+    card.hidden = false;
+    const ok = finOk();
+    card.classList.toggle('desligado', !ok);
+    $('#f-erro').hidden = ok;
+    if (!ok) {
+      $('#f-valor').textContent = '–';
+      $('#f-lin').innerHTML = '';
+      $('#f-erro').textContent = fin.erro || 'PDV indisponível.';
+      return;
+    }
+    const r = fin.resumo, pessoas = dados?.resumo.pessoas.total || 0;
+    $('#f-valor').textContent = brl(r.valor);
+    $('#f-lin').innerHTML = `<span><b>${num(r.vendas)}</b> vendas</span><span>ticket <b>${r.vendas ? brl(r.valor / r.vendas) : '–'}</b></span>${pessoas ? `<span><b>${brl(r.valor / pessoas)}</b> por pessoa</span>` : ''}`;
+  }
+
   // Duas barras lado a lado por categoria (entradas × saídas)
   function barrasLado(alvo, categorias, valores, series) {
     const max = Math.max(...valores.flat());
@@ -562,6 +628,7 @@
     $('#l-entradas').innerHTML = legendaHtml(series);
     barras($('#m-entradas'), catsHoras(), series, { titulo: 'Entradas por hora', rotuloDica: (x) => `${x} às ${x.replace('h', '')}h59` });
     $('#m-sexo').innerHTML = sexoHtml(p);
+    renderFin();
   }
 
   async function carregar() {
@@ -579,6 +646,8 @@
     if (!res.ok) throw new Error('Falha ao carregar.');
     dados = await res.json();
     diaSel = dados.dia;
+    const qf = new URLSearchParams(qs); qf.set('dia', dados.dia);
+    fin = await fetch(`/api/admin/painel/financeiro?${qf}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     $('#sem-acesso').hidden = true;
     $('#conteudo').hidden = false;
     render();

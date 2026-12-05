@@ -231,3 +231,27 @@ details summary { cursor: pointer; color: var(--tinta-2); font-weight: 600; padd
 }
 .pv-kpi .pv-rot { padding-right: 16px; }
 @media (max-width: 639px) { .pv-mini > div:first-child:nth-last-child(2n+1) { grid-column: 1 / -1; } }
+
+/* financeiro */
+.pv-fin {
+  appearance: none; text-align: left; cursor: pointer; display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--raio);
+  border: 0; color: #fff; background: linear-gradient(135deg, #1a4d30 0%, #1f5d3a 60%, #2c7a4d 100%);
+  box-shadow: 0 2px 4px rgba(26,77,48,.15), 0 10px 24px rgba(26,77,48,.18); transition: transform .12s ease;
+}
+.pv-fin:active { transform: scale(.98); }
+.pv-fin:focus-visible { outline: 3px solid var(--dourado); outline-offset: 2px; }
+.pv-fin .pv-rot { color: rgba(255,255,255,.8); }
+.pv-fin-num { display: flex; justify-content: space-between; align-items: center; }
+.pv-fin-num strong { font-size: 36px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pv-fin .pv-seta { color: rgba(255,255,255,.7); }
+.pv-fin-lin { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: rgba(255,255,255,.88); }
+.pv-fin-lin b { color: #fff; font-variant-numeric: tabular-nums; }
+.pv-fin-erro { font-size: 13px; background: rgba(255,255,255,.14); border-radius: 8px; padding: 6px 8px; }
+.pv-fin.desligado { background: var(--cartao); color: var(--tinta); border: 1px solid var(--linha); box-shadow: var(--sombra); }
+.pv-fin.desligado .pv-rot, .pv-fin.desligado .pv-seta { color: var(--tinta-2); }
+.pv-fin.desligado .pv-fin-erro { background: #fdecea; color: #8a1f17; }
+.pv-produto { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 14px; }
+.pv-produto small { color: var(--tinta-2); font-size: 12px; }
+.pv-produto .trilho { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #f0e9de; overflow: hidden; }
+.pv-produto .trilho b { display: block; height: 100%; background: var(--s-um); border-radius: 3px; }
+@media (min-width: 1000px) { .pv-fin { grid-column: 1 / -1; } }

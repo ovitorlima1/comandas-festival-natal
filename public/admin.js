@@ -55,6 +55,7 @@
     $('#btn-sair').hidden = false;
     $('#link-sorteio').hidden = false;
     carregar(true);
+    carregarPdv();
     clearInterval(timerAtualizar);
     timerAtualizar = setInterval(() => { if (!document.hidden && !dlg.open) carregar(true); }, 30000);
   }
@@ -151,6 +152,42 @@
     } catch (err) {
       toast(err.message);
     }
+  });
+
+  // ---- Financeiro: conexão com o PDV Legal
+  function mostrarPdv(st) {
+    const el = $('#pdv-status');
+    el.classList.remove('ok', 'erro');
+    if (!st.configurado) el.textContent = 'Não conectado. Conecte para ver as vendas no painel do evento.';
+    else if (st.conectado) { el.textContent = `Conectado ✓${st.salvoEm ? ` · desde ${new Date(st.salvoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}`; el.classList.add('ok'); }
+    else { el.textContent = `Conexão expirada (${st.erro || 'erro'}). Cole um acesso novo abaixo.`; el.classList.add('erro'); $('#pdv-ajuda').open = true; }
+    $('#pdv-sair').hidden = !st.configurado;
+    $('#pdv-publico').checked = st.publico !== false;
+  }
+  async function carregarPdv() {
+    try { mostrarPdv(await api('/api/admin/pdv')); } catch { $('#pdv-status').textContent = 'Não foi possível verificar a conexão.'; }
+  }
+  $('#pdv-conectar').addEventListener('click', async () => {
+    const texto = $('#pdv-texto').value.trim();
+    const b = $('#pdv-conectar');
+    b.disabled = true; b.textContent = texto ? 'Testando…' : 'Salvando…';
+    try {
+      mostrarPdv(await api('/api/admin/pdv', { method: 'POST', body: { texto: texto || undefined, publico: $('#pdv-publico').checked } }));
+      $('#pdv-texto').value = '';
+      toast(texto ? 'PDV conectado. As vendas já aparecem no painel do evento.' : 'Preferência salva.');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      b.disabled = false; b.textContent = 'Conectar';
+    }
+  });
+  $('#pdv-publico').addEventListener('change', async () => {
+    try { mostrarPdv(await api('/api/admin/pdv', { method: 'POST', body: { publico: $('#pdv-publico').checked } })); toast('Preferência salva.'); }
+    catch (err) { toast(err.message); }
+  });
+  $('#pdv-sair').addEventListener('click', async () => {
+    if (!confirm('Desconectar o PDV? O financeiro some do painel até conectar de novo.')) return;
+    try { await api('/api/admin/pdv', { method: 'DELETE' }); carregarPdv(); toast('PDV desconectado.'); } catch (err) { toast(err.message); }
   });
 
   $('#linhas').addEventListener('click', (e) => {

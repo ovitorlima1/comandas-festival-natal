@@ -56,6 +56,7 @@
           <a class="btn leve" href="/devolucao">Devolução em lote</a>
           <a class="btn leve" href="/painel">Painel do evento</a>
           <button class="btn leve" id="btn-link-painel" type="button" title="Link somente leitura, sem nomes nem CPF">Copiar link do painel</button>
+          <a class="btn leve" href="#pdv" id="btn-ir-pdv">Conectar PDV</a>
           <button class="btn leve" id="btn-atualizar" type="button" title="Atualizar">Atualizar</button>
           <a class="btn primario" id="btn-exportar" href="/api/admin/exportar.csv" download>Exportar CSV</a>
         </div>
@@ -86,6 +87,32 @@
         </table>
       </div>
       <p id="vazio" class="vazio" hidden>Nenhuma comanda encontrada.</p>
+    </section>
+
+    <!-- Financeiro: conexão com o PDV Legal -->
+    <section class="painel pdv" id="pdv">
+      <div class="pdv-cab">
+        <div>
+          <h2>Financeiro · PDV Legal</h2>
+          <p class="pdv-status" id="pdv-status">Verificando conexão…</p>
+        </div>
+        <button class="btn perigo" id="pdv-sair" type="button" hidden>Desconectar</button>
+      </div>
+      <details id="pdv-ajuda">
+        <summary>Como conectar (ou reconectar quando expirar)</summary>
+        <ol>
+          <li>No computador, entre em <b>admin.pdvlegal.com.br</b> e abra o painel de vendas.</li>
+          <li>Aperte <b>F12</b> → aba <b>Network (Rede)</b> → recarregue a página.</li>
+          <li>Clique com o botão direito em <b>GetDashboard.ashx</b> → <b>Copy → Copy as cURL</b>.</li>
+          <li>Cole abaixo e toque em <b>Conectar</b>. O sistema testa antes de salvar.</li>
+        </ol>
+        <p class="pdv-obs">O acesso fica guardado só no servidor e serve apenas para <b>ler</b> as vendas. Ele expira quando você sai do PDV Legal ou depois de um tempo sem uso; aí é só repetir.</p>
+      </details>
+      <textarea id="pdv-texto" rows="3" placeholder="Cole aqui o cURL copiado do PDV Legal" autocomplete="off" spellcheck="false"></textarea>
+      <label class="pdv-check"><input type="checkbox" id="pdv-publico" checked> Mostrar o financeiro também para quem tem o link do painel</label>
+      <div class="pdv-acoes">
+        <button class="btn primario" id="pdv-conectar" type="button">Conectar</button>
+      </div>
     </section>
   </main>
 

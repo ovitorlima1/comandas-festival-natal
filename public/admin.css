@@ -156,3 +156,19 @@
 
 /* link para o sorteio */
 .link-sorteio { left: 12px; right: auto; text-decoration: none; }
+
+/* Financeiro · PDV */
+.pdv { display: grid; gap: 10px; }
+.pdv h2 { margin: 0; font-size: 18px; }
+.pdv-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.pdv-status { margin: 4px 0 0; font-size: 14px; color: var(--tinta-2); }
+.pdv-status.ok { color: var(--verde); font-weight: 600; }
+.pdv-status.erro { color: var(--perigo); font-weight: 600; }
+.pdv details { font-size: 14px; color: var(--tinta-2); }
+.pdv details summary { cursor: pointer; font-weight: 600; color: var(--tinta); }
+.pdv ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
+.pdv-obs { margin: 0; font-size: 13px; }
+.pdv textarea { font: 12px ui-monospace, Menlo, monospace; }
+.pdv-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.pdv-check input { width: auto; }
+.pdv-acoes { display: flex; justify-content: flex-end; }

@@ -7,6 +7,7 @@ import { contarPessoas } from './pessoas.js';
 import { calcularEstatisticas } from './estatisticas.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { visaoAtiva, lerNumeroComIA } from './visao.js';
+import { montarPdv } from './pdv.js';
 
 const COOKIE = 'comandas_admin';
 const VALOR_PERDA = Number(process.env.VALOR_PERDA || 200);
@@ -63,7 +64,37 @@ export function montarAdmin(store) {
     }
   });
 
+  // Financeiro (vendas do PDV Legal). Pelo link compartilhado só aparece se o admin permitir.
+  const pdv = montarPdv(store);
+  r.get('/painel/financeiro', async (req, res) => {
+    const admin = logado(req);
+    const porLink = !admin && chavePainel() && iguais(String(req.query.chave || ''), chavePainel());
+    if (!admin && !porLink) return res.status(401).json({ erro: 'Link do painel inválido.' });
+    res.setHeader('Cache-Control', 'no-store');
+    if (porLink && !(await pdv.publico())) return res.json({ oculto: true });
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.dia || '')) ? String(req.query.dia) : pdv.hoje();
+    try {
+      res.json(await pdv.financeiro(dia));
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ erro: 'Erro ao consultar o financeiro.' });
+    }
+  });
+
   r.use((req, res, next) => (logado(req) ? next() : res.status(401).json({ erro: 'Faça login no admin.' })));
+
+  // Conexão com o PDV (só admin)
+  r.get('/pdv', async (_req, res) => res.json({ ...(await pdv.status()), publico: await pdv.publico() }));
+  r.post('/pdv', async (req, res) => {
+    try {
+      if (typeof req.body?.publico === 'boolean') await pdv.definirPublico(req.body.publico);
+      if (req.body?.texto) await pdv.conectar(req.body.texto);
+      res.json({ ...(await pdv.status()), publico: await pdv.publico() });
+    } catch (err) {
+      res.status(400).json({ erro: err.message.includes('expirou') ? 'Esse acesso do PDV já está expirado. Entre no PDV Legal de novo e copie outra vez.' : err.message });
+    }
+  });
+  r.delete('/pdv', async (_req, res) => { await pdv.desconectar(); res.json({ ok: true }); });
 
   r.get('/painel/link', (req, res) => res.json({ chave: chavePainel(), url: `${req.protocol}://${req.get('host')}/painel?chave=${chavePainel()}` }));
 
