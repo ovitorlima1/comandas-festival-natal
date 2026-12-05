@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a1c">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sorteio · Festival de Natal</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23c8102e'/><text x='32' y='45' font-size='34' text-anchor='middle' fill='%23ffe7a3' font-family='Arial' font-weight='bold'>7</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/sorteio.css">
+</head>
+<body class="sorteio">
+  <canvas id="confete" aria-hidden="true"></canvas>
+
+  <!-- Login (mesma senha do admin) -->
+  <section id="tela-login" class="painel login login-sorteio" hidden>
+    <h2>Sorteio · entrar com a senha do admin</h2>
+    <p id="aviso-config" class="aviso" hidden>
+      O admin ainda não tem senha. No Replit, abra <strong>Secrets</strong>, crie <code>ADMIN_PASSWORD</code> e republique o app.
+    </p>
+    <form id="form-login">
+      <label>Senha do admin
+        <input type="password" name="senha" autocomplete="current-password" required>
+      </label>
+      <p class="erro" id="erro-login"></p>
+      <button class="btn primario" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <div id="palco" class="palco" hidden>
+    <header class="topo-sorteio">
+      <p class="sobre">Festival de Natal</p>
+      <h1>Grande Sorteio</h1>
+      <div class="ferramentas">
+        <button id="btn-som" class="ferr" type="button" aria-pressed="true" title="Som">🔊</button>
+        <button id="btn-tela" class="ferr" type="button" title="Tela cheia">⛶</button>
+        <a class="ferr" href="/admin" title="Voltar ao admin">Admin</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <main class="centro">
+        <!-- Escolha da rodada e do prêmio -->
+        <nav class="rodadas" id="rodadas" aria-label="Rodada"></nav>
+        <div class="sexos" id="sexos" role="radiogroup" aria-label="Prêmio">
+          <button class="sexo" data-sexo="feminino" role="radio">Feminino <span></span></button>
+          <button class="sexo" data-sexo="masculino" role="radio">Masculino <span></span></button>
+        </div>
+
+        <!-- A máquina -->
+        <div class="maquina" id="maquina">
+          <div class="letreiro">
+            <div class="lampadas" id="lampadas" aria-hidden="true"></div>
+            <span class="letreiro-texto">SORTEIO</span>
+          </div>
+          <div class="gabinete">
+            <p class="rotulo-visor">6 últimos números da comanda</p>
+            <div class="visor" id="visor" aria-live="polite" aria-label="Número sorteado"></div>
+            <p class="faixa" id="faixa">&nbsp;</p>
+          </div>
+          <button class="alavanca" id="alavanca" type="button" aria-label="Puxar a alavanca e sortear">
+            <span class="haste"></span><span class="bola"></span><span class="eixo"></span>
+          </button>
+          <div class="base">
+            <button class="btn-sortear" id="btn-sortear" type="button">Sortear</button>
+            <p class="dica">ou aperte <kbd>espaço</kbd></p>
+          </div>
+        </div>
+        <p class="concorrendo" id="concorrendo"></p>
+      </main>
+
+      <aside class="ganhadores" aria-label="Ganhadores">
+        <h2 id="titulo-ganhadores">Ganhadores</h2>
+        <div id="lista-ganhadores"></div>
+        <button class="zerar" id="btn-zerar" type="button">Zerar sorteios (teste)</button>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Revelação do vencedor -->
+  <div class="revelacao" id="revelacao" hidden>
+    <div class="cartao-vencedor" role="dialog" aria-modal="true" aria-labelledby="v-nome">
+      <p class="v-titulo" id="v-titulo">Ganhadora!</p>
+      <p class="v-nome" id="v-nome"></p>
+      <p class="v-final">Comanda final <strong id="v-final"></strong></p>
+      <p class="v-numero" id="v-numero"></p>
+      <p class="v-posicao" id="v-posicao"></p>
+      <div class="v-acoes">
+        <button class="btn leve" id="btn-ausente" type="button">Não está presente — sortear outro</button>
+        <button class="btn primario" id="btn-continuar" type="button">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/sorteio.js" defer></script>
+</body>
+</html>

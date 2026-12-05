@@ -150,3 +150,6 @@
 .tabela td.sexo { white-space: nowrap; color: var(--tinta-2); }
 .status-op:has(input[name=sexo]:checked) { background: #e9f0f7; border-color: #6d8fb3; color: #2d4d6e; }
 @media (max-width: 720px) { .tabela td.sexo { display: none; } }
+
+/* link para o sorteio */
+.link-sorteio { left: 12px; right: auto; text-decoration: none; }

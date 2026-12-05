@@ -59,6 +59,7 @@ app.post('/api/logout', (_req, res) => {
 const admin = montarAdmin(store);
 app.use('/api/admin', admin.router);
 app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get('/sorteio', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'sorteio.html')));
 
 app.use('/api', (req, res, next) => (authed(req) ? next() : res.status(401).json({ erro: 'Faça login.' })));
 

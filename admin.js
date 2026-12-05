@@ -2,6 +2,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { ValidationError } from './db.js';
+import { montarSorteio } from './sorteio.js';
 
 const COOKIE = 'comandas_admin';
 const VALOR_PERDA = Number(process.env.VALOR_PERDA || 200);
@@ -43,6 +44,8 @@ export function montarAdmin(store) {
   });
 
   r.use((req, res, next) => (logado(req) ? next() : res.status(401).json({ erro: 'Faça login no admin.' })));
+
+  r.use('/sorteio', montarSorteio(store));
 
   const wrap = (fn) => (req, res) =>
     fn(req, res).catch((err) => {

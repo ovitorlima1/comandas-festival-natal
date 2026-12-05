@@ -60,6 +60,17 @@ class PgStore {
       )`);
     // Coluna adicionada depois do lançamento: cadastros antigos ficam sem sexo (NULL)
     await this.pool.query('ALTER TABLE comandas ADD COLUMN IF NOT EXISTS sexo TEXT');
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS sorteios (
+        id TEXT PRIMARY KEY,
+        rodada INTEGER NOT NULL,
+        sexo TEXT NOT NULL,
+        comanda_id TEXT NOT NULL,
+        numero TEXT NOT NULL,
+        nome TEXT NOT NULL,
+        situacao TEXT NOT NULL DEFAULT 'valido',
+        criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`);
     this.kind = 'postgres';
   }
   async list(q) {
@@ -107,6 +118,24 @@ class PgStore {
     const { rowCount } = await this.pool.query('DELETE FROM comandas WHERE id = $1', [id]);
     return rowCount > 0;
   }
+  async listSorteios() {
+    const { rows } = await this.pool.query('SELECT * FROM sorteios ORDER BY criado_em');
+    return rows;
+  }
+  async addSorteio(s) {
+    const { rows } = await this.pool.query(
+      `INSERT INTO sorteios (id, rodada, sexo, comanda_id, numero, nome) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [crypto.randomUUID(), s.rodada, s.sexo, s.comanda_id, s.numero, s.nome]
+    );
+    return rows[0];
+  }
+  async setSituacaoSorteio(id, situacao) {
+    const { rows } = await this.pool.query('UPDATE sorteios SET situacao = $2 WHERE id = $1 RETURNING *', [id, situacao]);
+    return rows[0] || null;
+  }
+  async zerarSorteios() {
+    await this.pool.query('DELETE FROM sorteios');
+  }
 }
 
 // ---------------------------------------------------------------- Arquivo JSON
@@ -117,12 +146,36 @@ class FileStore {
   async init() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     this.rows = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : [];
+    this.fileSorteios = this.file.replace(/\.json$/, '') + '-sorteios.json';
+    this.sorteios = fs.existsSync(this.fileSorteios) ? JSON.parse(fs.readFileSync(this.fileSorteios, 'utf8')) : [];
     this.kind = 'arquivo';
   }
   save() {
-    const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.rows));
-    fs.renameSync(tmp, this.file);
+    for (const [file, data] of [[this.file, this.rows], [this.fileSorteios, this.sorteios]]) {
+      const tmp = file + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(data));
+      fs.renameSync(tmp, file);
+    }
+  }
+  async listSorteios() {
+    return [...this.sorteios];
+  }
+  async addSorteio(s) {
+    const row = { id: crypto.randomUUID(), ...s, situacao: 'valido', criado_em: new Date().toISOString() };
+    this.sorteios.push(row);
+    this.save();
+    return row;
+  }
+  async setSituacaoSorteio(id, situacao) {
+    const row = this.sorteios.find((r) => r.id === id);
+    if (!row) return null;
+    row.situacao = situacao;
+    this.save();
+    return row;
+  }
+  async zerarSorteios() {
+    this.sorteios = [];
+    this.save();
   }
   summary(r) {
     const { foto, ...rest } = r;
@@ -181,6 +234,10 @@ export async function createStore() {
     get: (id) => store.get(id),
     remove: (id) => store.remove(id),
     existe: async (numero) => !!numero && !!(await store.byNumero(numero)),
+    listSorteios: () => store.listSorteios(),
+    addSorteio: (s) => store.addSorteio(s),
+    setSituacaoSorteio: (id, situacao) => store.setSituacaoSorteio(id, situacao),
+    zerarSorteios: () => store.zerarSorteios(),
     async create(input) {
       const data = clean(input);
       validate(data);

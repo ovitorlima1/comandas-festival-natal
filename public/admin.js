@@ -45,6 +45,7 @@
     $('#painel').hidden = true;
     $('#tela-login').hidden = false;
     $('#btn-sair').hidden = true;
+    $('#link-sorteio').hidden = true;
     $('#aviso-config').hidden = configurado !== false;
   }
 
@@ -52,6 +53,7 @@
     $('#tela-login').hidden = true;
     $('#painel').hidden = false;
     $('#btn-sair').hidden = false;
+    $('#link-sorteio').hidden = false;
     carregar(true);
     clearInterval(timerAtualizar);
     timerAtualizar = setInterval(() => { if (!document.hidden && !dlg.open) carregar(true); }, 30000);

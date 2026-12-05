@@ -18,6 +18,17 @@ Sistema web responsivo (celular, tablet e computador) para cadastrar as comandas
   - atualização automática a cada 30 segundos.
 - **Senha da equipe** opcional (`APP_PASSWORD`) para a tela de cadastro.
 
+## Sorteio (`/sorteio`)
+
+Máquina caça-níquel para o sorteio no telão, com a mesma senha do admin (`ADMIN_PASSWORD`).
+
+- Duas rodadas: **11h** (5 femininos + 2 masculinos) e **15h** (5 femininos + 2 masculinos) — 14 prêmios. Ajuste em `RODADAS` no `sorteio.js`.
+- Os rolos mostram os **6 últimos números** da comanda (o que as maquininhas registram) e, ao parar, aparece o nome do ganhador ou ganhadora.
+- Concorrem só comandas **ativas** com sexo informado. Quem já saiu não concorre de novo.
+- O sorteio é feito no servidor (`crypto.randomInt`) e fica gravado na tabela `sorteios`.
+- "Não está presente — sortear outro" marca o ganhador como ausente, libera a vaga e sorteia de novo.
+- Atalhos: espaço sorteia/fecha, botão de tela cheia e som liga/desliga.
+
 ## Rodar localmente
 
 ```bash
